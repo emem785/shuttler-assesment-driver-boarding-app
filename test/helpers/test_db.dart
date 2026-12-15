@@ -29,11 +29,13 @@ Future<void> seedPassenger(
 }
 
 Future<Passenger> passenger(AppDatabase db, String bookingId) {
-  return (db.select(db.passengers)..where((p) => p.bookingId.equals(bookingId)))
-      .getSingle();
+  return (db.select(
+    db.passengers,
+  )..where((p) => p.bookingId.equals(bookingId))).getSingle();
 }
 
 Future<List<SyncOutboxData>> outboxRows(AppDatabase db) {
-  return (db.select(db.syncOutbox)..orderBy([(t) => OrderingTerm.asc(t.id)]))
-      .get();
+  return (db.select(
+    db.syncOutbox,
+  )..orderBy([(t) => OrderingTerm.asc(t.id)])).get();
 }

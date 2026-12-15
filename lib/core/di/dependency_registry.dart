@@ -14,8 +14,8 @@ import '../../features/debug/data/repositories/debug_repository_impl.dart';
 import '../../features/debug/domain/repositories/debug_repository.dart';
 import '../../features/manifest/data/datasources/impl/manifest_local_datasource_impl.dart';
 import '../../features/manifest/data/datasources/manifest_local_datasource.dart';
-import '../../features/manifest/data/datasources/manifest_remote_datasource.dart';
 import '../../features/manifest/data/datasources/impl/manifest_remote_datasource_impl.dart';
+import '../../features/manifest/data/datasources/manifest_remote_datasource.dart';
 import '../../features/manifest/data/repositories/manifest_repository_impl.dart';
 import '../../features/manifest/domain/repositories/manifest_repository.dart';
 import '../../features/stop_departure/data/datasources/impl/stop_departure_local_datasource_impl.dart';
@@ -131,7 +131,6 @@ void _registerSyncFeature() {
     ..registerLazySingleton<SyncRemoteDataSource>(
       () => SyncRemoteDataSourceImpl(_getIt<DioClient>().dio),
     )
-
     ..registerLazySingleton<SyncTriggers>(SyncTriggers.new)
     ..registerLazySingleton<SyncEngine>(
       () => SyncEngine(
@@ -146,12 +145,12 @@ void _registerSyncFeature() {
         triggers: _getIt<SyncTriggers>(),
       ),
     )
-    ..registerLazySingleton<SyncService>(
-      () => SyncService(
-        pipeline: _getIt<SyncPipeline>(),
-        triggers: _getIt<SyncTriggers>(),
-        engine: _getIt<SyncEngine>(),
-      ),
+    ..registerSingleton<SyncService>(
+        SyncService(
+          pipeline: _getIt<SyncPipeline>(),
+          triggers: _getIt<SyncTriggers>(),
+          engine: _getIt<SyncEngine>(),
+        )..start(),
       dispose: (service) => service.dispose(),
     )
     ..registerLazySingleton<SyncRepository>(

@@ -52,6 +52,8 @@ dependencies:
       url: https://github.com/Moniepoint/dart-flow.git
       ref: 195256a4e1315ec88f253e5f0f0ad12b9ec2fa10
   google_fonts: ^6.3.0
+  mock_api_interceptor: ^0.1.0
+  mobile_scanner: ^6.0.0
 
 dev_dependencies:
   flutter_test:
@@ -82,6 +84,12 @@ flutter:
   # included with your application, so that you can use the icons in
   # the material Icons class.
   uses-material-design: true
+
+  assets:
+    - mock_response/
+    - mock_response/_common/
+    - mock_response/manifest/
+    - mock_response/events/
 
   # To add assets to your application, add an assets section, like this:
   # assets:

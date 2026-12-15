@@ -11,7 +11,15 @@ sealed class ManifestNavigationEvent extends NavigationEvent {
   static StateNavigationBinder<ManifestState, ManifestNavigationEvent> bind() {
     return StateNavigationBinder<ManifestState, ManifestNavigationEvent>()
       ..on<ManifestBoardingRequested>(
-        (state) => NavigateToBoarding(tripId: state.tripId),
+        (state) => NavigateToBoarding(
+          tripId: state.tripId,
+          stopName: state.stopName,
+          boardedCount: state.boardedCount,
+          totalCount: state.totalCount,
+        ),
+      )
+      ..on<ManifestStopDepartureRequested>(
+        (state) => NavigateToStopDeparture(tripId: state.tripId),
       )
       ..on<ManifestSyncQueueRequested>(
         (_) => const NavigateToSyncQueue(),
@@ -20,13 +28,37 @@ sealed class ManifestNavigationEvent extends NavigationEvent {
 }
 
 final class NavigateToBoarding extends ManifestNavigationEvent {
-  const NavigateToBoarding({required this.tripId});
+  const NavigateToBoarding({
+    required this.tripId,
+    required this.stopName,
+    required this.boardedCount,
+    required this.totalCount,
+  });
+
+  final String tripId;
+  final String stopName;
+  final int boardedCount;
+  final int totalCount;
+
+  @override
+  Future<void> execute(BuildContext context) async {
+    await context.router.push(BoardingRoute(
+      tripId: tripId,
+      stopName: stopName,
+      boardedCount: boardedCount,
+      totalCount: totalCount,
+    ));
+  }
+}
+
+final class NavigateToStopDeparture extends ManifestNavigationEvent {
+  const NavigateToStopDeparture({required this.tripId});
 
   final String tripId;
 
   @override
   Future<void> execute(BuildContext context) async {
-    await context.router.push(const BoardingRoute());
+    await context.router.push(const StopDepartureRoute());
   }
 }
 

@@ -19,7 +19,23 @@ class AppDatabase extends _$AppDatabase {
 
   @override
   int get schemaVersion {
-    return 1;
+    return 2;
+  }
+
+  @override
+  MigrationStrategy get migration {
+    return MigrationStrategy(
+      onCreate: (m) {
+        return m.createAll();
+      },
+      onUpgrade: (m, from, to) async {
+        if (from < 2) {
+          await m.addColumn(passengers, passengers.seat as GeneratedColumn);
+          await m.addColumn(passengers, passengers.boardingCode as GeneratedColumn);
+          await m.addColumn(tripMeta, tripMeta.routeName as GeneratedColumn);
+        }
+      },
+    );
   }
 
   static const _deviceIdKey = 'device_id';

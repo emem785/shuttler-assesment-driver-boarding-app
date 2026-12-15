@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 
 import '../../../../../core/database/app_database.dart';
 import '../../../../../core/database/outbox_writer.dart';
+import '../../../domain/entities/boarding_entity.dart';
 import '../../../domain/entities/passenger_status_rules.dart';
 import '../boarding_local_datasource.dart';
 
@@ -43,7 +44,6 @@ class BoardingLocalDataSourceImpl implements BoardingLocalDataSource {
         PassengersCompanion(
           status: Value(status),
           updatedAt: Value(now.toUtc()),
-
           syncStatus: event == null
               ? const Value.absent()
               : const Value(PassengerSyncStatus.pending),
@@ -66,5 +66,47 @@ class BoardingLocalDataSourceImpl implements BoardingLocalDataSource {
     });
 
     if (event != null) _onEventsQueued?.call();
+  }
+
+  @override
+  Future<BoardingLookupResult> lookupAndBoard({
+    required String tripId,
+    required String code,
+  }) async {
+    final passenger = await (_db.select(_db.passengers)
+      ..where((p) => p.boardingCode.equals(code))).getSingleOrNull();
+
+    if (passenger == null) {
+      return NotFoundResult(code: code);
+    }
+
+    if (passenger.tripId != tripId) {
+      return const WrongTripResult();
+    }
+
+    final firstName = passenger.fullName.split(' ').first;
+    final seat = passenger.seat;
+
+    if (passenger.status == PassengerStatus.cancelled) {
+      return CancelledResult(firstName: firstName, seat: seat);
+    }
+
+    if (passenger.status == PassengerStatus.boarded) {
+      return AlreadyBoardedResult(firstName: firstName, seat: seat);
+    }
+
+    try {
+      await recordStatus(
+        bookingId: passenger.bookingId,
+        status: PassengerStatus.boarded,
+      );
+      return BoardedResult(
+        firstName: firstName,
+        seat: seat,
+        boardedAt: _clock(),
+      );
+    } on InvalidStatusChange {
+      return AlreadyBoardedResult(firstName: firstName, seat: seat);
+    }
   }
 }

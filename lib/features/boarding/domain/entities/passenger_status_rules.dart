@@ -17,6 +17,7 @@ abstract final class PassengerStatusRules {
     PassengerStatus.noShow: {PassengerStatus.boarded},
     PassengerStatus.boarded: {PassengerStatus.droppedOff},
     PassengerStatus.droppedOff: <PassengerStatus>{},
+    PassengerStatus.cancelled: <PassengerStatus>{},
   };
 
   static bool canChange(PassengerStatus from, PassengerStatus to) {
@@ -27,7 +28,9 @@ abstract final class PassengerStatusRules {
     return switch (status) {
       PassengerStatus.boarded => TripEventType.boarded,
       PassengerStatus.noShow => TripEventType.noShow,
-      PassengerStatus.booked || PassengerStatus.droppedOff => null,
+      PassengerStatus.booked ||
+      PassengerStatus.droppedOff ||
+      PassengerStatus.cancelled => null,
     };
   }
 }

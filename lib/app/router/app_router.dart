@@ -1,4 +1,5 @@
 import 'package:auto_route/auto_route.dart';
+import 'package:flutter/widgets.dart';
 
 import '../../features/boarding/presentation/pages/boarding_page.dart';
 import '../../features/debug/presentation/pages/debug_page.dart';

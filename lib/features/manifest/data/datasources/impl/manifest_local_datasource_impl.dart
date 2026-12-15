@@ -12,31 +12,38 @@ class ManifestLocalDataSourceImpl implements ManifestLocalDataSource {
   Future<void> replaceManifest({
     required String tripId,
     required int version,
+    required String routeName,
     required List<RouteStop> stops,
     required List<Passenger> passengers,
   }) {
     return _db.transaction(() async {
-      final keep = await _db.bookingsWithOpenEvents();
+      final keep = {
+        ...await _db.bookingsWithOpenEvents(),
+        ...await _failedBookings(tripId),
+      };
 
-      await (_db.delete(
-        _db.routeStops,
-      )..where((s) => s.tripId.equals(tripId))).go();
-      await _db.batch((b) => b.insertAll(_db.routeStops, stops));
+      await _deleteInvalidStops(stops, tripId);
+      await _deleteInvalidPassengers(passengers, tripId);
 
-      await (_db.delete(_db.passengers)..where(
-            (p) => p.tripId.equals(tripId) & p.bookingId.isNotIn(keep),
-          ))
-          .go();
       await _db.batch(
-        (b) => b.insertAll(_db.passengers, [
-          for (final p in passengers)
-            if (!keep.contains(p.bookingId))
-              p.copyWith(
-                syncStatus: PassengerSyncStatus.synced,
-                rejectionReason: const Value(null),
-              ),
-        ], mode: InsertMode.insertOrReplace),
+        (b) => b.insertAll(
+          _db.routeStops,
+          stops,
+          mode: InsertMode.insertOrReplace,
+        ),
       );
+
+      final synchronizedPassengers = passengers.map((p) {
+        if(!keep.contains(p.bookingId)) {
+         return p.copyWith(
+            syncStatus: PassengerSyncStatus.synced,
+            rejectionReason: const Value(null),
+          );
+        }
+        return p;
+      }).toList();
+
+      await _db.batch((b) => b.insertAll(_db.passengers, synchronizedPassengers, mode: InsertMode.insertOrReplace));
 
       await _db
           .into(_db.tripMeta)
@@ -44,10 +51,12 @@ class ManifestLocalDataSourceImpl implements ManifestLocalDataSource {
             TripMetaCompanion.insert(
               tripId: tripId,
               manifestVersion: Value(version),
+              routeName: Value(routeName),
             ),
           );
     });
   }
+
 
   @override
   Stream<List<Passenger>> watchPassengers(String tripId) {
@@ -69,4 +78,99 @@ class ManifestLocalDataSourceImpl implements ManifestLocalDataSource {
   Future<int> manifestVersion(String tripId) {
     return _db.manifestVersion(tripId);
   }
+
+  @override
+  Stream<void> watchChanges() async* {
+    yield null;
+    yield* _db.tableUpdates(
+      TableUpdateQuery.onAllTables([
+        _db.routeStops,
+        _db.passengers,
+        _db.tripMeta,
+        _db.keyValues,
+        _db.syncOutbox,
+      ]),
+    );
+  }
+
+  @override
+  Future<List<RouteStop>> stops(String tripId) {
+    return (_db.select(_db.routeStops)
+            ..where((s) => s.tripId.equals(tripId))
+            ..orderBy([(s) => OrderingTerm.asc(s.sequenceOrder)]))
+            .get();
+  }
+
+  @override
+  Future<List<Passenger>> passengers(String tripId) {
+    return (_db.select(_db.passengers)
+            ..where((p) => p.tripId.equals(tripId))
+            ..orderBy([(p) => OrderingTerm.asc(p.fullName)]))
+            .get();
+  }
+
+  @override
+  Future<TripMetaData?> tripMeta(String tripId) {
+    return (_db.select(_db.tripMeta)..where((t) => t.tripId.equals(tripId))).getSingleOrNull();
+  }
+
+  @override
+  Future<String?> currentStopId(String tripId) async {
+    final row = await (_db.select(_db.keyValues)
+                      ..where((k) => k.key.equals(currentStopKey(tripId))))
+                      .getSingleOrNull();
+
+    return row?.value;
+  }
+
+  @override
+  Future<int> openEventCount(String tripId) async {
+    final count = _db.syncOutbox.id.count();
+    final query = _db.selectOnly(_db.syncOutbox)
+      ..addColumns([count])
+      ..where(
+        _db.syncOutbox.tripId.equals(tripId) &
+        _db.syncOutbox.status.isInValues([
+          OutboxStatus.pending,
+          OutboxStatus.inFlight,
+        ]),
+      );
+
+    final row = await query.getSingle();
+    return row.read(count) ?? 0;
+  }
+
+  Future<void> _deleteInvalidStops(List<RouteStop> stops, String tripId) async {
+    final newStopIds = stops.map((s) => s.id).toSet();
+
+    await (_db.delete(_db.routeStops)
+      ..where((s) => s.tripId.equals(tripId) & s.id.isNotIn(newStopIds))).go();
+  }
+
+  Future<void> _deleteInvalidPassengers(List<Passenger> passengers, String tripId) async {
+    final newBookingIds = passengers.map((s) => s.bookingId).toSet();
+
+    await (_db.delete(_db.passengers)
+      ..where((s) => s.tripId.equals(tripId) & s.bookingId.isNotIn(newBookingIds))).go();
+  }
+
+
+
+  static String currentStopKey(String tripId) {
+    return 'current_stop_$tripId';
+  }
+
+  Future<Set<String>> _failedBookings(String tripId) async {
+    final rows = await (_db.select(_db.passengers)
+      ..where((p) {
+        return p.tripId.equals(tripId)
+        & p.syncStatus.equalsValue(PassengerSyncStatus.failed);
+      },
+      )).get();
+
+    return rows.map((e) => e.bookingId).toSet();
+  }
+
+
+
 }

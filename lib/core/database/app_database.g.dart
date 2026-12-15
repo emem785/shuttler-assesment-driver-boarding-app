@@ -392,6 +392,28 @@ class $PassengersTable extends Passengers
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _seatMeta = const VerificationMeta('seat');
+  @override
+  late final GeneratedColumn<String> seat = GeneratedColumn<String>(
+    'seat',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _boardingCodeMeta = const VerificationMeta(
+    'boardingCode',
+  );
+  @override
+  late final GeneratedColumn<String> boardingCode = GeneratedColumn<String>(
+    'boarding_code',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
   static const VerificationMeta _updatedAtMeta = const VerificationMeta(
     'updatedAt',
   );
@@ -412,6 +434,8 @@ class $PassengersTable extends Passengers
     status,
     syncStatus,
     rejectionReason,
+    seat,
+    boardingCode,
     updatedAt,
   ];
   @override
@@ -470,6 +494,21 @@ class $PassengersTable extends Passengers
         ),
       );
     }
+    if (data.containsKey('seat')) {
+      context.handle(
+        _seatMeta,
+        seat.isAcceptableOrUnknown(data['seat']!, _seatMeta),
+      );
+    }
+    if (data.containsKey('boarding_code')) {
+      context.handle(
+        _boardingCodeMeta,
+        boardingCode.isAcceptableOrUnknown(
+          data['boarding_code']!,
+          _boardingCodeMeta,
+        ),
+      );
+    }
     if (data.containsKey('updated_at')) {
       context.handle(
         _updatedAtMeta,
@@ -519,6 +558,14 @@ class $PassengersTable extends Passengers
         DriftSqlType.string,
         data['${effectivePrefix}rejection_reason'],
       ),
+      seat: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}seat'],
+      ) ?? '',
+      boardingCode: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}boarding_code'],
+      ) ?? '',
       updatedAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}updated_at'],
@@ -547,6 +594,8 @@ class Passenger extends DataClass implements Insertable<Passenger> {
   final PassengerStatus status;
   final PassengerSyncStatus syncStatus;
   final String? rejectionReason;
+  final String seat;
+  final String boardingCode;
   final DateTime updatedAt;
   const Passenger({
     required this.bookingId,
@@ -556,6 +605,8 @@ class Passenger extends DataClass implements Insertable<Passenger> {
     required this.status,
     required this.syncStatus,
     this.rejectionReason,
+    this.seat = '',
+    this.boardingCode = '',
     required this.updatedAt,
   });
   @override
@@ -578,6 +629,8 @@ class Passenger extends DataClass implements Insertable<Passenger> {
     if (!nullToAbsent || rejectionReason != null) {
       map['rejection_reason'] = Variable<String>(rejectionReason);
     }
+    map['seat'] = Variable<String>(seat);
+    map['boarding_code'] = Variable<String>(boardingCode);
     map['updated_at'] = Variable<DateTime>(updatedAt);
     return map;
   }
@@ -593,6 +646,8 @@ class Passenger extends DataClass implements Insertable<Passenger> {
       rejectionReason: rejectionReason == null && nullToAbsent
           ? const Value.absent()
           : Value(rejectionReason),
+      seat: Value(seat),
+      boardingCode: Value(boardingCode),
       updatedAt: Value(updatedAt),
     );
   }
@@ -614,6 +669,8 @@ class Passenger extends DataClass implements Insertable<Passenger> {
         serializer.fromJson<String>(json['syncStatus']),
       ),
       rejectionReason: serializer.fromJson<String?>(json['rejectionReason']),
+      seat: serializer.fromJson<String>(json['seat'] ?? ''),
+      boardingCode: serializer.fromJson<String>(json['boardingCode'] ?? ''),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
     );
   }
@@ -632,6 +689,8 @@ class Passenger extends DataClass implements Insertable<Passenger> {
         $PassengersTable.$convertersyncStatus.toJson(syncStatus),
       ),
       'rejectionReason': serializer.toJson<String?>(rejectionReason),
+      'seat': serializer.toJson<String>(seat),
+      'boardingCode': serializer.toJson<String>(boardingCode),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
     };
   }
@@ -644,6 +703,8 @@ class Passenger extends DataClass implements Insertable<Passenger> {
     PassengerStatus? status,
     PassengerSyncStatus? syncStatus,
     Value<String?> rejectionReason = const Value.absent(),
+    String? seat,
+    String? boardingCode,
     DateTime? updatedAt,
   }) => Passenger(
     bookingId: bookingId ?? this.bookingId,
@@ -655,6 +716,8 @@ class Passenger extends DataClass implements Insertable<Passenger> {
     rejectionReason: rejectionReason.present
         ? rejectionReason.value
         : this.rejectionReason,
+    seat: seat ?? this.seat,
+    boardingCode: boardingCode ?? this.boardingCode,
     updatedAt: updatedAt ?? this.updatedAt,
   );
   Passenger copyWithCompanion(PassengersCompanion data) {
@@ -672,6 +735,10 @@ class Passenger extends DataClass implements Insertable<Passenger> {
       rejectionReason: data.rejectionReason.present
           ? data.rejectionReason.value
           : this.rejectionReason,
+      seat: data.seat.present ? data.seat.value : this.seat,
+      boardingCode: data.boardingCode.present
+          ? data.boardingCode.value
+          : this.boardingCode,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
     );
   }
@@ -686,6 +753,8 @@ class Passenger extends DataClass implements Insertable<Passenger> {
           ..write('status: $status, ')
           ..write('syncStatus: $syncStatus, ')
           ..write('rejectionReason: $rejectionReason, ')
+          ..write('seat: $seat, ')
+          ..write('boardingCode: $boardingCode, ')
           ..write('updatedAt: $updatedAt')
           ..write(')'))
         .toString();
@@ -700,6 +769,8 @@ class Passenger extends DataClass implements Insertable<Passenger> {
     status,
     syncStatus,
     rejectionReason,
+    seat,
+    boardingCode,
     updatedAt,
   );
   @override
@@ -713,6 +784,8 @@ class Passenger extends DataClass implements Insertable<Passenger> {
           other.status == this.status &&
           other.syncStatus == this.syncStatus &&
           other.rejectionReason == this.rejectionReason &&
+          other.seat == this.seat &&
+          other.boardingCode == this.boardingCode &&
           other.updatedAt == this.updatedAt);
 }
 
@@ -724,6 +797,8 @@ class PassengersCompanion extends UpdateCompanion<Passenger> {
   final Value<PassengerStatus> status;
   final Value<PassengerSyncStatus> syncStatus;
   final Value<String?> rejectionReason;
+  final Value<String> seat;
+  final Value<String> boardingCode;
   final Value<DateTime> updatedAt;
   final Value<int> rowid;
   const PassengersCompanion({
@@ -734,6 +809,8 @@ class PassengersCompanion extends UpdateCompanion<Passenger> {
     this.status = const Value.absent(),
     this.syncStatus = const Value.absent(),
     this.rejectionReason = const Value.absent(),
+    this.seat = const Value.absent(),
+    this.boardingCode = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.rowid = const Value.absent(),
   });
@@ -745,6 +822,8 @@ class PassengersCompanion extends UpdateCompanion<Passenger> {
     required PassengerStatus status,
     this.syncStatus = const Value.absent(),
     this.rejectionReason = const Value.absent(),
+    this.seat = const Value.absent(),
+    this.boardingCode = const Value.absent(),
     required DateTime updatedAt,
     this.rowid = const Value.absent(),
   }) : bookingId = Value(bookingId),
@@ -761,6 +840,8 @@ class PassengersCompanion extends UpdateCompanion<Passenger> {
     Expression<String>? status,
     Expression<String>? syncStatus,
     Expression<String>? rejectionReason,
+    Expression<String>? seat,
+    Expression<String>? boardingCode,
     Expression<DateTime>? updatedAt,
     Expression<int>? rowid,
   }) {
@@ -772,6 +853,8 @@ class PassengersCompanion extends UpdateCompanion<Passenger> {
       if (status != null) 'status': status,
       if (syncStatus != null) 'sync_status': syncStatus,
       if (rejectionReason != null) 'rejection_reason': rejectionReason,
+      if (seat != null) 'seat': seat,
+      if (boardingCode != null) 'boarding_code': boardingCode,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (rowid != null) 'rowid': rowid,
     });
@@ -785,6 +868,8 @@ class PassengersCompanion extends UpdateCompanion<Passenger> {
     Value<PassengerStatus>? status,
     Value<PassengerSyncStatus>? syncStatus,
     Value<String?>? rejectionReason,
+    Value<String>? seat,
+    Value<String>? boardingCode,
     Value<DateTime>? updatedAt,
     Value<int>? rowid,
   }) {
@@ -796,6 +881,8 @@ class PassengersCompanion extends UpdateCompanion<Passenger> {
       status: status ?? this.status,
       syncStatus: syncStatus ?? this.syncStatus,
       rejectionReason: rejectionReason ?? this.rejectionReason,
+      seat: seat ?? this.seat,
+      boardingCode: boardingCode ?? this.boardingCode,
       updatedAt: updatedAt ?? this.updatedAt,
       rowid: rowid ?? this.rowid,
     );
@@ -829,6 +916,12 @@ class PassengersCompanion extends UpdateCompanion<Passenger> {
     if (rejectionReason.present) {
       map['rejection_reason'] = Variable<String>(rejectionReason.value);
     }
+    if (seat.present) {
+      map['seat'] = Variable<String>(seat.value);
+    }
+    if (boardingCode.present) {
+      map['boarding_code'] = Variable<String>(boardingCode.value);
+    }
     if (updatedAt.present) {
       map['updated_at'] = Variable<DateTime>(updatedAt.value);
     }
@@ -848,6 +941,8 @@ class PassengersCompanion extends UpdateCompanion<Passenger> {
           ..write('status: $status, ')
           ..write('syncStatus: $syncStatus, ')
           ..write('rejectionReason: $rejectionReason, ')
+          ..write('seat: $seat, ')
+          ..write('boardingCode: $boardingCode, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('rowid: $rowid')
           ..write(')'))
@@ -882,8 +977,20 @@ class $TripMetaTable extends TripMeta
     requiredDuringInsert: false,
     defaultValue: const Constant(0),
   );
+  static const VerificationMeta _routeNameMeta = const VerificationMeta(
+    'routeName',
+  );
   @override
-  List<GeneratedColumn> get $columns => [tripId, manifestVersion];
+  late final GeneratedColumn<String> routeName = GeneratedColumn<String>(
+    'route_name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [tripId, manifestVersion, routeName];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -913,6 +1020,12 @@ class $TripMetaTable extends TripMeta
         ),
       );
     }
+    if (data.containsKey('route_name')) {
+      context.handle(
+        _routeNameMeta,
+        routeName.isAcceptableOrUnknown(data['route_name']!, _routeNameMeta),
+      );
+    }
     return context;
   }
 
@@ -930,6 +1043,10 @@ class $TripMetaTable extends TripMeta
         DriftSqlType.int,
         data['${effectivePrefix}manifest_version'],
       )!,
+      routeName: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}route_name'],
+      ) ?? '',
     );
   }
 
@@ -942,12 +1059,18 @@ class $TripMetaTable extends TripMeta
 class TripMetaData extends DataClass implements Insertable<TripMetaData> {
   final String tripId;
   final int manifestVersion;
-  const TripMetaData({required this.tripId, required this.manifestVersion});
+  final String routeName;
+  const TripMetaData({
+    required this.tripId,
+    required this.manifestVersion,
+    this.routeName = '',
+  });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
     map['trip_id'] = Variable<String>(tripId);
     map['manifest_version'] = Variable<int>(manifestVersion);
+    map['route_name'] = Variable<String>(routeName);
     return map;
   }
 
@@ -955,6 +1078,7 @@ class TripMetaData extends DataClass implements Insertable<TripMetaData> {
     return TripMetaCompanion(
       tripId: Value(tripId),
       manifestVersion: Value(manifestVersion),
+      routeName: Value(routeName),
     );
   }
 
@@ -966,6 +1090,7 @@ class TripMetaData extends DataClass implements Insertable<TripMetaData> {
     return TripMetaData(
       tripId: serializer.fromJson<String>(json['tripId']),
       manifestVersion: serializer.fromJson<int>(json['manifestVersion']),
+      routeName: serializer.fromJson<String>(json['routeName'] ?? ''),
     );
   }
   @override
@@ -974,12 +1099,18 @@ class TripMetaData extends DataClass implements Insertable<TripMetaData> {
     return <String, dynamic>{
       'tripId': serializer.toJson<String>(tripId),
       'manifestVersion': serializer.toJson<int>(manifestVersion),
+      'routeName': serializer.toJson<String>(routeName),
     };
   }
 
-  TripMetaData copyWith({String? tripId, int? manifestVersion}) => TripMetaData(
+  TripMetaData copyWith({
+    String? tripId,
+    int? manifestVersion,
+    String? routeName,
+  }) => TripMetaData(
     tripId: tripId ?? this.tripId,
     manifestVersion: manifestVersion ?? this.manifestVersion,
+    routeName: routeName ?? this.routeName,
   );
   TripMetaData copyWithCompanion(TripMetaCompanion data) {
     return TripMetaData(
@@ -987,6 +1118,7 @@ class TripMetaData extends DataClass implements Insertable<TripMetaData> {
       manifestVersion: data.manifestVersion.present
           ? data.manifestVersion.value
           : this.manifestVersion,
+      routeName: data.routeName.present ? data.routeName.value : this.routeName,
     );
   }
 
@@ -994,43 +1126,50 @@ class TripMetaData extends DataClass implements Insertable<TripMetaData> {
   String toString() {
     return (StringBuffer('TripMetaData(')
           ..write('tripId: $tripId, ')
-          ..write('manifestVersion: $manifestVersion')
+          ..write('manifestVersion: $manifestVersion, ')
+          ..write('routeName: $routeName')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(tripId, manifestVersion);
+  int get hashCode => Object.hash(tripId, manifestVersion, routeName);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is TripMetaData &&
           other.tripId == this.tripId &&
-          other.manifestVersion == this.manifestVersion);
+          other.manifestVersion == this.manifestVersion &&
+          other.routeName == this.routeName);
 }
 
 class TripMetaCompanion extends UpdateCompanion<TripMetaData> {
   final Value<String> tripId;
   final Value<int> manifestVersion;
+  final Value<String> routeName;
   final Value<int> rowid;
   const TripMetaCompanion({
     this.tripId = const Value.absent(),
     this.manifestVersion = const Value.absent(),
+    this.routeName = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   TripMetaCompanion.insert({
     required String tripId,
     this.manifestVersion = const Value.absent(),
+    this.routeName = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : tripId = Value(tripId);
   static Insertable<TripMetaData> custom({
     Expression<String>? tripId,
     Expression<int>? manifestVersion,
+    Expression<String>? routeName,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
       if (tripId != null) 'trip_id': tripId,
       if (manifestVersion != null) 'manifest_version': manifestVersion,
+      if (routeName != null) 'route_name': routeName,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -1038,11 +1177,13 @@ class TripMetaCompanion extends UpdateCompanion<TripMetaData> {
   TripMetaCompanion copyWith({
     Value<String>? tripId,
     Value<int>? manifestVersion,
+    Value<String>? routeName,
     Value<int>? rowid,
   }) {
     return TripMetaCompanion(
       tripId: tripId ?? this.tripId,
       manifestVersion: manifestVersion ?? this.manifestVersion,
+      routeName: routeName ?? this.routeName,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -1056,6 +1197,9 @@ class TripMetaCompanion extends UpdateCompanion<TripMetaData> {
     if (manifestVersion.present) {
       map['manifest_version'] = Variable<int>(manifestVersion.value);
     }
+    if (routeName.present) {
+      map['route_name'] = Variable<String>(routeName.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -1067,6 +1211,7 @@ class TripMetaCompanion extends UpdateCompanion<TripMetaData> {
     return (StringBuffer('TripMetaCompanion(')
           ..write('tripId: $tripId, ')
           ..write('manifestVersion: $manifestVersion, ')
+          ..write('routeName: $routeName, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();

@@ -1,5 +1,5 @@
 
-enum PassengerStatus { booked, boarded, noShow, droppedOff }
+enum PassengerStatus { booked, boarded, noShow, droppedOff, cancelled }
 
 enum PassengerSyncStatus { synced, pending, failed }
 

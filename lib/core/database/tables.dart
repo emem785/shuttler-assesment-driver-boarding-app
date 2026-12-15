@@ -42,6 +42,14 @@ class Passengers extends Table {
     return text()();
   }
 
+  TextColumn get seat {
+    return text().withDefault(const Constant(''))();
+  }
+
+  TextColumn get boardingCode {
+    return text().withDefault(const Constant(''))();
+  }
+
   TextColumn get status {
     return textEnum<PassengerStatus>()();
   }
@@ -72,6 +80,10 @@ class TripMeta extends Table {
 
   IntColumn get manifestVersion {
     return integer().withDefault(const Constant(0))();
+  }
+
+  TextColumn get routeName {
+    return text().withDefault(const Constant(''))();
   }
 
   @override
