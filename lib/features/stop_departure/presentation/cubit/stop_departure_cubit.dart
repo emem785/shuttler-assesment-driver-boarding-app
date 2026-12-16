@@ -17,77 +17,42 @@ class StopDepartureCubit extends Cubit<StopDepartureState> {
     if (state is! StopDepartureInitial) {
       emit(const StopDepartureInitial());
     }
-    try {
-      final departure = await _repository.loadDeparture(tripId);
-      if (isClosed) {
-        return;
-      }
-      if (departure == null) {
-        emit(const StopDepartureLoadFailure('No stop to leave'));
-        return;
-      }
-      emit(
-        StopDepartureReady(
-          departure: departure,
-          selectedIds: {for (final r in departure.unboarded) r.bookingId},
-        ),
-      );
-    } catch (error) {
-      if (isClosed) {
-        return;
-      }
-      emit(
-        StopDepartureLoadFailure(
-          Failure.from(error).message ?? 'Could not load this stop',
-        ),
-      );
-    }
+    _emitIfOpen(await _load(tripId));
   }
 
   void toggleRider(String bookingId) {
-    final current = state;
-    if (current is! StopDepartureReady || current.isSubmitting) {
+    final ready = _editableState;
+    if (ready == null) {
       return;
     }
-    final selected = {...current.selectedIds};
-    if (!selected.add(bookingId)) {
-      selected.remove(bookingId);
-    }
-    emit(current.copyWith(selectedIds: selected, errorMessage: () => null));
+    final selected = ready.isSelected(bookingId)
+        ? ready.selectedIds.difference({bookingId})
+        : {...ready.selectedIds, bookingId};
+    emit(ready.copyWith(selectedIds: selected, errorMessage: () => null));
   }
 
   Future<void> confirm() async {
-    final current = state;
-    if (current is! StopDepartureReady || current.isSubmitting) {
+    final ready = _editableState;
+    if (ready == null) {
       return;
     }
-    final submitting = current.copyWith(
+
+    final submitting = ready.copyWith(
       isSubmitting: true,
       errorMessage: () => null,
     );
     emit(submitting);
+
     try {
       await _repository.leaveStop(
         tripId: _tripId,
-        stopId: current.departure.stopId,
-        noShowBookingIds: current.selectedIds,
+        stopId: ready.departure.stopId,
+        noShowBookingIds: ready.selectedIds,
       );
-      if (isClosed) {
-        return;
-      }
       _request(const StopDepartureCompleted(), restoreTo: submitting);
     } catch (error) {
-      if (isClosed) {
-        return;
-      }
-      emit(
-        current.copyWith(
-          isSubmitting: false,
-          errorMessage: () {
-            return Failure.from(error).message ?? 'Could not leave this stop';
-          },
-        ),
-      );
+      final message = _messageFrom(error, 'Could not leave this stop');
+      _emitIfOpen(ready.copyWith(errorMessage: () => message));
     }
   }
 
@@ -99,11 +64,46 @@ class StopDepartureCubit extends Cubit<StopDepartureState> {
     _request(const StopDepartureDismissed(), restoreTo: current);
   }
 
+  StopDepartureReady? get _editableState {
+    final current = state;
+    if (current is StopDepartureReady && !current.isSubmitting) {
+      return current;
+    }
+    return null;
+  }
+
+  Future<StopDepartureState> _load(String tripId) async {
+    try {
+      final departure = await _repository.loadDeparture(tripId);
+      if (departure == null) {
+        return const StopDepartureLoadFailure('No stop to leave');
+      }
+      return StopDepartureReady(
+        departure: departure,
+        selectedIds: {for (final r in departure.unboarded) r.bookingId},
+      );
+    } catch (error) {
+      return StopDepartureLoadFailure(
+        _messageFrom(error, 'Could not load this stop'),
+      );
+    }
+  }
+
+  String _messageFrom(Object error, String fallback) {
+    return Failure.from(error).message ?? fallback;
+  }
+
   void _request(
     StopDepartureState request, {
     required StopDepartureState restoreTo,
   }) {
-    emit(request);
-    emit(restoreTo);
+    _emitIfOpen(request);
+    _emitIfOpen(restoreTo);
+  }
+
+  void _emitIfOpen(StopDepartureState next) {
+    if (!isClosed) {
+      emit(next);
+    }
   }
 }

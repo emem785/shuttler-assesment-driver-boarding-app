@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/design_system/design_system.dart';
 import '../../../../core/di/locator.dart';
 import '../../../../core/navigation/navigation.dart';
+import '../../../../core/network/refresh_signals.dart';
 import '../../domain/repositories/manifest_repository.dart';
 import '../cubit/manifest_cubit.dart';
 import '../cubit/manifest_state.dart';
@@ -21,8 +22,10 @@ class ManifestPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return BlocProvider(
       create: (_) {
-        return ManifestCubit(repository: Locator.get<ManifestRepository>())
-          ..start(manifestTripId);
+        return ManifestCubit(
+          repository: Locator.get<ManifestRepository>(),
+          refreshRequests: Locator.get<RefreshSignals>().watch(),
+        )..start(manifestTripId);
       },
       child: NavigationListener<ManifestCubit, ManifestState>(
         binder: ManifestNavigationEvent.bind(),
@@ -54,6 +57,7 @@ class _ManifestBody extends StatelessWidget {
           ManifestLoaded() => ManifestContent(
             state: state,
             onSyncTap: cubit.openSyncQueue,
+            onDebugLongPress: cubit.openDebugPanel,
             onDismissUpdate: cubit.dismissUpdate,
             onLeaveStop: () {
               cubit.openStopDeparture(tripId);

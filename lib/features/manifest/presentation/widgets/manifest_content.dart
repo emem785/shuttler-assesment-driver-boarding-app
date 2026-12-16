@@ -15,6 +15,7 @@ class ManifestContent extends StatelessWidget {
     required this.onDismissUpdate,
     required this.onLeaveStop,
     required this.onScan,
+    required this.onDebugLongPress,
     super.key,
   });
 
@@ -23,6 +24,7 @@ class ManifestContent extends StatelessWidget {
   final VoidCallback onDismissUpdate;
   final VoidCallback onLeaveStop;
   final VoidCallback onScan;
+  final VoidCallback onDebugLongPress;
 
   @override
   Widget build(BuildContext context) {
@@ -40,6 +42,7 @@ class ManifestContent extends StatelessWidget {
             routeName: manifest.routeName,
             pendingEvents: manifest.pendingEvents,
             onSyncTap: onSyncTap,
+            onDebugLongPress: onDebugLongPress,
           ),
           const SizedBox(height: 12),
           Text(
@@ -71,6 +74,17 @@ class ManifestContent extends StatelessWidget {
                 message:
                     'Manifest updated: ${update.addedCount} added, '
                     '${update.cancelledCount} cancelled. Boardings kept.',
+              ),
+            ),
+          ],
+          if (manifest.cancelledAlertCount > 0) ...[
+            const SizedBox(height: 12),
+            GestureDetector(
+              onTap: onSyncTap,
+              child: InfoStrip.tip(
+                message:
+                    'Cancelled bookings to check: '
+                    '${manifest.cancelledAlertCount}. Tap to review.',
               ),
             ),
           ],

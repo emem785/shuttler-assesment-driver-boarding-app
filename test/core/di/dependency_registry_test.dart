@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:driver_boarding_app/core/di/dependency_registry.dart';
 import 'package:driver_boarding_app/core/di/locator.dart';
 import 'package:driver_boarding_app/core/network/dio_client.dart';
@@ -33,6 +34,7 @@ import 'package:driver_boarding_app/features/sync/data/datasources/impl/sync_rem
 import 'package:driver_boarding_app/features/sync/data/repositories/sync_repository_impl.dart';
 import 'package:driver_boarding_app/features/sync/domain/repositories/sync_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:driver_boarding_app/core/error/failures.dart';
 
 import '../../helpers/fake_connectivity.dart';
 import '../../helpers/test_db.dart';
@@ -49,14 +51,33 @@ void main() {
     () {
       configureDependencies(openDatabase: openTestDb);
 
-      final interceptor = Locator.get<ErrorInterceptor>();
       final dioClient = Locator.get<DioClient>();
 
-      expect(Locator.get<ErrorInterceptor>(), same(interceptor));
       expect(Locator.get<DioClient>(), same(dioClient));
-      expect(dioClient.dio.interceptors, contains(interceptor));
+      expect(
+        dioClient.dio.interceptors,
+        containsAll([isA<ErrorInterceptor>(), isA<LogInterceptor>()]),
+      );
     },
   );
+
+  test('configureDependencies puts the mock interceptor before the rest', () {
+    final mockInterceptor = InterceptorsWrapper();
+
+    configureDependencies(
+      openDatabase: openTestDb,
+      mockInterceptor: mockInterceptor,
+    );
+
+    final interceptors = Locator.get<DioClient>().dio.interceptors;
+    final mockIndex = interceptors.indexOf(mockInterceptor);
+    final errorIndex = interceptors.indexWhere(
+      (interceptor) => interceptor is ErrorInterceptor,
+    );
+
+    expect(mockIndex, isNonNegative);
+    expect(mockIndex, lessThan(errorIndex));
+  });
 
   test(
     'configureDependencies registers all feature datasources and repositories',
@@ -117,6 +138,24 @@ void main() {
       expect(Locator.get<DebugRepository>(), isA<DebugRepositoryImpl>());
     },
   );
+
+  test('the debug switch takes sync status and requests offline', () async {
+    configureDependencies(openDatabase: openTestDb);
+
+    await Locator.get<DebugRepository>().setOnline(false);
+
+    expect(await Locator.get<SyncRepository>().watchOnline().first, isFalse);
+    await expectLater(
+      Locator.get<DioClient>().dio.get<void>('https://example.test/manifest'),
+      throwsA(
+        isA<DioException>().having(
+          (e) => e.error,
+          'error',
+          isA<NetworkFailure>(),
+        ),
+      ),
+    );
+  });
 
   test('resetDependencies clears registered dependencies', () async {
     configureDependencies(openDatabase: openTestDb);

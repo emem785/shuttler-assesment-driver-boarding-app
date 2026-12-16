@@ -9,12 +9,20 @@ import '../../domain/repositories/manifest_repository.dart';
 import 'manifest_state.dart';
 
 class ManifestCubit extends Cubit<ManifestState> {
-  ManifestCubit({required this._repository})
-    : super(const ManifestInitial(''));
+  ManifestCubit({required this._repository, Stream<void>? refreshRequests})
+    : super(const ManifestInitial('')) {
+    _refreshRequests = refreshRequests?.listen((_) {
+      refresh();
+    });
+  }
 
   final ManifestRepository _repository;
 
   StreamSubscription<ManifestEntity>? _subscription;
+  StreamSubscription<void>? _refreshRequests;
+  bool _isRefreshing = false;
+  bool _refreshQueued = false;
+  int _requestedVersion = 0;
 
   Future<void> start(String tripId) async {
     emit(ManifestInitial(tripId));
@@ -26,14 +34,19 @@ class ManifestCubit extends Cubit<ManifestState> {
   }
 
   Future<void> refresh() async {
-    await _repository
-        .refreshManifest(state.tripId)
-        .catchError((error, _) =>_onRefreshFailure(Failure.from(error)))
-        .collect((summary) {
-          if (summary.hasChanges) {
-            _showUpdate(summary);
-          }
-        });
+    if (_isRefreshing) {
+      _refreshQueued = true;
+      return;
+    }
+    _isRefreshing = true;
+    try {
+      do {
+        _refreshQueued = false;
+        await _fetch();
+      } while (_refreshQueued && !isClosed);
+    } finally {
+      _isRefreshing = false;
+    }
   }
 
   void dismissUpdate() {
@@ -63,10 +76,44 @@ class ManifestCubit extends Cubit<ManifestState> {
     _reset();
   }
 
+  void openDebugPanel() {
+    emit(ManifestDebugRequested(state.tripId, previous: state));
+    _reset();
+  }
+
   void _reset() {
     final current = state;
     if (current is ManifestNavigationRequested) {
       emit(current.previous);
+    }
+  }
+
+  Future<void> _fetch() async {
+    await _repository
+        .refreshManifest(state.tripId)
+        .catchError((error, _) {
+          _onRefreshFailure(Failure.from(error));
+        })
+        .collect((summary) {
+          if (summary.hasChanges) {
+            _showUpdate(_pendingUpdate.merge(summary));
+          }
+        });
+  }
+
+  ManifestUpdateSummary get _pendingUpdate {
+    return switch (state) {
+      ManifestLoaded(:final update) => update,
+      ManifestInitial(:final update) => update,
+      _ => ManifestUpdateSummary.none,
+    };
+  }
+
+  void _refreshIfBehind(ManifestEntity manifest) {
+    final latest = manifest.serverVersion;
+    if (latest > manifest.version && latest > _requestedVersion) {
+      _requestedVersion = latest;
+      refresh();
     }
   }
 
@@ -78,9 +125,13 @@ class ManifestCubit extends Cubit<ManifestState> {
       _ => ManifestUpdateSummary.none,
     };
     emit(ManifestLoaded(current.tripId, manifest: manifest, update: update));
+    _refreshIfBehind(manifest);
   }
 
   void _showUpdate(ManifestUpdateSummary summary) {
+    if (isClosed) {
+      return;
+    }
     final current = state;
     switch (current) {
       case ManifestLoaded():
@@ -93,6 +144,9 @@ class ManifestCubit extends Cubit<ManifestState> {
   }
 
   void _onRefreshFailure(Failure failure) {
+    if (isClosed) {
+      return;
+    }
     if (state is ManifestInitial || state is ManifestLoadFailure) {
       emit(ManifestLoadFailure(failure.message ?? 'Could not load manifest', state.tripId));
     }
@@ -100,6 +154,7 @@ class ManifestCubit extends Cubit<ManifestState> {
 
   @override
   Future<void> close() async {
+    await _refreshRequests?.cancel();
     await _subscription?.cancel();
     return super.close();
   }

@@ -10,4 +10,14 @@ class DebugRepositoryImpl implements DebugRepository {
 
   final DebugRemoteDataSource remoteDataSource;
   final DebugLocalDataSource localDataSource;
+
+  @override
+  bool get isOnline {
+    return localDataSource.isOnline;
+  }
+
+  @override
+  Future<void> setOnline(bool online) {
+    return localDataSource.setOnline(online);
+  }
 }

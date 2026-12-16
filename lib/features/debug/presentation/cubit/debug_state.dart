@@ -9,6 +9,13 @@ sealed class DebugState extends Equatable {
   }
 }
 
-final class DebugInitial extends DebugState {
-  const DebugInitial();
+final class DebugConnection extends DebugState {
+  const DebugConnection({required this.online});
+
+  final bool online;
+
+  @override
+  List<Object?> get props {
+    return [online];
+  }
 }

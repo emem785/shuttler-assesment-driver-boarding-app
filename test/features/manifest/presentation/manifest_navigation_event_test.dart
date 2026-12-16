@@ -1,6 +1,7 @@
 import 'package:driver_boarding_app/app/app.dart';
 import 'package:driver_boarding_app/app/router/app_router.dart';
 import 'package:driver_boarding_app/core/di/dependency_registry.dart';
+import 'package:driver_boarding_app/features/debug/presentation/pages/debug_page.dart';
 import '../../../helpers/fake_connectivity.dart';
 import '../../../helpers/test_db.dart';
 import '../../../helpers/fixture_http_adapter.dart';
@@ -52,6 +53,13 @@ void main() {
         ),
         isA<NavigateToSyncQueue>(),
       );
+
+      expect(
+        binder.resolve(
+          const ManifestDebugRequested('', previous: ManifestInitial('')),
+        ),
+        isA<NavigateToDebugPanel>(),
+      );
     });
   });
 
@@ -96,6 +104,19 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(SyncQueuePage), findsOneWidget);
+    });
+
+    testWidgets('long-pressing the bus icon opens the debug panel', (
+      tester,
+    ) async {
+      final router = AppRouter();
+      await tester.pumpWidget(App(appRouter: router));
+      await tester.pumpAndSettle();
+
+      await tester.longPress(find.byIcon(Icons.directions_bus_outlined));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(DebugPage), findsOneWidget);
     });
 
     testWidgets('navigates to StopDepartureRoute when openStopDeparture is called', (

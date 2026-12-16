@@ -57,7 +57,7 @@
       "seat": "4A",
       "pickup_stop_id": "stp_01",
       "boarding_code": "H2V6TY",
-      "status": "confirmed"
+      "status": "cancelled"
     },
     {
       "booking_id": "bkg_54MS",
@@ -145,6 +145,14 @@
       "seat": "9A",
       "pickup_stop_id": "stp_05",
       "boarding_code": "V5T1CK",
+      "status": "confirmed"
+    },
+    {
+      "booking_id": "bkg_65OB",
+      "rider_first_name": "Obinna",
+      "seat": "9B",
+      "pickup_stop_id": "stp_01",
+      "boarding_code": "J4N7PX",
       "status": "confirmed"
     }
   ]

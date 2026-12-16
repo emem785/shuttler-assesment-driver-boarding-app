@@ -22,6 +22,8 @@ class SyncService {
     this.requestTimeout = const Duration(seconds: 30),
   }) : _connectivity = connectivity ?? Connectivity();
 
+  static const _deviceId = 'dev_7f3b2c1e-9a4d-4e8b-b6f2-1c5d8a0e3b47';
+
   final SyncLocalDataSource _local;
   final SyncRemoteDataSource _remote;
   final Connectivity _connectivity;
@@ -126,13 +128,17 @@ class SyncService {
           return _isRetryable(cause) ? _retryPolicy() : RetryPolicy.noRetry();
         })
         .collect((response) {
-          return _local.saveResults(events, response.results);
+          return _local.saveResults(
+            events,
+            response.results,
+            manifestVersion: response.manifestVersion,
+          );
         });
   }
 
   Future<TripEventsRequest> _requestFor(List<SyncOutboxData> events) async {
     return TripEventsRequest(
-      deviceId: await _local.deviceId(),
+      deviceId: _deviceId,
       events: events.map((e) {
         return TripEventDto.fromJson(
           jsonDecode(e.payloadJson) as Map<String, dynamic>,

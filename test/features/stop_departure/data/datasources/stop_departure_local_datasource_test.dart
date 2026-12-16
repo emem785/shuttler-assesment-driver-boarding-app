@@ -59,10 +59,7 @@ void main() {
 
   setUp(() {
     db = openTestDb();
-    dataSource = StopDepartureLocalDataSourceImpl(
-      db,
-      clock: () => DateTime.utc(2026, 12, 16, 9),
-    );
+    dataSource = StopDepartureLocalDataSourceImpl(db);
   });
 
   tearDown(() async {

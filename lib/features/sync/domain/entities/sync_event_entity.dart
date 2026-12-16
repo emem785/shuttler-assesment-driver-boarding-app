@@ -27,6 +27,10 @@ class SyncEventEntity extends Equatable {
   final String? seat;
   final String? lastError;
 
+  bool get isBookingCancelled {
+    return lastError == bookingCancelledReason;
+  }
+
   String get who {
     final name = passengerName;
     if (name == null || name.isEmpty) {

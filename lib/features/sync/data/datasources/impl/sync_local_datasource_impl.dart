@@ -2,6 +2,7 @@ import 'package:collection/collection.dart';
 import 'package:drift/drift.dart';
 
 import '../../../../../core/database/app_database.dart';
+import '../../../../../core/database/server_version_key.dart';
 import '../../../domain/entities/sync_event_entity.dart';
 import '../../models/trip_events_models.dart';
 import '../sync_local_datasource.dart';
@@ -41,8 +42,9 @@ class SyncLocalDataSourceImpl implements SyncLocalDataSource {
   @override
   Future<void> saveResults(
     List<SyncOutboxData> events,
-    List<EventResultDto> results,
-  ) {
+    List<EventResultDto> results, {
+    int? manifestVersion,
+  }) {
     final resultByEventId = {for (final r in results) r.eventId: r};
 
     return _db.transaction(() async {
@@ -60,11 +62,17 @@ class SyncLocalDataSourceImpl implements SyncLocalDataSource {
             final reason = result?.reason ?? 'rejected';
             answered++;
             await _saveRejectedEvent(event, reason);
+            if (reason == bookingCancelledReason) {
+              await _cancelBooking(event.entityId);
+            }
           case EventOutcomeDto.unknown || null:
             break;
         }
       }
 
+      if (manifestVersion != null && events.isNotEmpty) {
+        await _storeServerVersion(events.first.tripId, manifestVersion);
+      }
       if (acceptedNow > 0) {
         await _addToCounter(_acceptedCountKey, acceptedNow);
       }
@@ -78,9 +86,10 @@ class SyncLocalDataSourceImpl implements SyncLocalDataSource {
   static const _lastSyncAtKey = 'sync_last_sync_at';
 
   Future<String?> _readValue(String key) async {
-    final row = await (_db.select(
-      _db.keyValues,
-    )..where((t) => t.key.equals(key))).getSingleOrNull();
+    final row = await (_db.select(_db.keyValues)
+        ..where((t) => t.key.equals(key)))
+        .getSingleOrNull();
+
     return row?.value;
   }
 
@@ -95,22 +104,30 @@ class SyncLocalDataSourceImpl implements SyncLocalDataSource {
     await _writeValue(key, '${current + amount}');
   }
 
-  @override
-  Future<String> deviceId() {
-    return _db.deviceId();
+  Future<void> _storeServerVersion(String tripId, int version) async {
+    final key = serverVersionKey(tripId);
+    final stored = int.tryParse(await _readValue(key) ?? '') ?? 0;
+    if (version > stored) {
+      await _writeValue(key, '$version');
+    }
+  }
+
+  Future<void> _cancelBooking(String bookingId) async {
+    await (_db.update(
+      _db.passengers,
+    )..where((p) => p.bookingId.equals(bookingId))).write(
+      PassengersCompanion(
+        status: const Value(PassengerStatus.cancelled),
+        updatedAt: Value(DateTime.now().toUtc()),
+      ),
+    );
   }
 
   @override
   Stream<SyncSnapshot> watchSnapshot() {
-    return _db
-        .customSelect(
-          'SELECT 1',
-          readsFrom: {_outbox, _db.passengers, _db.keyValues},
-        )
+    return _db.customSelect('SELECT 1', readsFrom: {_outbox, _db.passengers, _db.keyValues})
         .watch()
-        .asyncMap((_) {
-          return _readSnapshot();
-        });
+        .asyncMap((_) => _readSnapshot());
   }
 
   Future<SyncSnapshot> _readSnapshot() async {
@@ -122,20 +139,17 @@ class SyncLocalDataSourceImpl implements SyncLocalDataSource {
     ])..orderBy([OrderingTerm.asc(_outbox.id)]);
 
     final events = (await query.get()).map((row) {
-      return _toEntity(row.readTable(_outbox), row.readTableOrNull(_db.passengers));
+      return _toEntity(
+        row.readTable(_outbox),
+        row.readTableOrNull(_db.passengers),
+      );
     }).toList();
 
     final lastSync = await _readValue(_lastSyncAtKey);
 
     return SyncSnapshot(
-      queue: [
-        for (final event in events)
-          if (event.status == OutboxStatus.pending) event,
-      ],
-      failed: [
-        for (final event in events.reversed)
-          if (event.status == OutboxStatus.rejected) event,
-      ],
+      queue: events.where((e) => e.status == OutboxStatus.pending).toList(),
+      failed: events.where((e) => e.status == OutboxStatus.rejected).toList(),
       acceptedCount: int.tryParse(await _readValue(_acceptedCountKey) ?? '') ?? 0,
       lastSyncAt: lastSync == null ? null : DateTime.tryParse(lastSync),
     );

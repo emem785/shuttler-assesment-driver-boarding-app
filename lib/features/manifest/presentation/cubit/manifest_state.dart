@@ -105,3 +105,7 @@ final class ManifestStopDepartureRequested extends ManifestNavigationRequested {
 final class ManifestSyncQueueRequested extends ManifestNavigationRequested {
   const ManifestSyncQueueRequested(super.tripId, {required super.previous});
 }
+
+final class ManifestDebugRequested extends ManifestNavigationRequested {
+  const ManifestDebugRequested(super.tripId, {required super.previous});
+}

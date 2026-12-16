@@ -70,6 +70,8 @@ class ManifestEntity extends Equatable {
     required this.tripBoarded,
     required this.tripTotal,
     required this.pendingEvents,
+    required this.cancelledAlertCount,
+    required this.serverVersion,
   });
 
   final String tripId;
@@ -80,6 +82,8 @@ class ManifestEntity extends Equatable {
   final int tripBoarded;
   final int tripTotal;
   final int pendingEvents;
+  final int cancelledAlertCount;
+  final int serverVersion;
 
   ManifestStopEntity? get currentStop {
     for (final stop in stops) {
@@ -113,6 +117,8 @@ class ManifestEntity extends Equatable {
       tripBoarded,
       tripTotal,
       pendingEvents,
+      cancelledAlertCount,
+      serverVersion,
     ];
   }
 }
@@ -127,6 +133,13 @@ class ManifestUpdateSummary extends Equatable {
 
   final Set<String> addedBookingIds;
   final int cancelledCount;
+
+  ManifestUpdateSummary merge(ManifestUpdateSummary other) {
+    return ManifestUpdateSummary(
+      addedBookingIds: {...addedBookingIds, ...other.addedBookingIds},
+      cancelledCount: cancelledCount + other.cancelledCount,
+    );
+  }
 
   int get addedCount {
     return addedBookingIds.length;

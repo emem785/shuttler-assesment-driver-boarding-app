@@ -8,6 +8,7 @@ class ManifestHeader extends StatelessWidget {
     required this.routeName,
     required this.pendingEvents,
     required this.onSyncTap,
+    required this.onDebugLongPress,
     super.key,
   });
 
@@ -15,6 +16,7 @@ class ManifestHeader extends StatelessWidget {
   final String routeName;
   final int pendingEvents;
   final VoidCallback onSyncTap;
+  final VoidCallback onDebugLongPress;
 
   @override
   Widget build(BuildContext context) {
@@ -24,17 +26,20 @@ class ManifestHeader extends StatelessWidget {
         Expanded(
           child: Row(
             children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: const BoxDecoration(
-                  color: DesignColors.ink,
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(
-                  Icons.directions_bus_outlined,
-                  color: DesignColors.white,
-                  size: 22,
+              GestureDetector(
+                onLongPress: onDebugLongPress,
+                child: Container(
+                  width: 44,
+                  height: 44,
+                  decoration: const BoxDecoration(
+                    color: DesignColors.ink,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.directions_bus_outlined,
+                    color: DesignColors.white,
+                    size: 22,
+                  ),
                 ),
               ),
               const SizedBox(width: 10),

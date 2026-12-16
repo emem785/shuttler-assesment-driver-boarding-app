@@ -10,12 +10,10 @@ class ManifestRepositoryImpl implements ManifestRepository {
   const ManifestRepositoryImpl({
     required this.remoteDataSource,
     required this.localDataSource,
-    DateTime Function()? clock,
-  }) : _clock = clock ?? DateTime.now;
+  });
 
   final ManifestRemoteDataSource remoteDataSource;
   final ManifestLocalDataSource localDataSource;
-  final DateTime Function() _clock;
 
   @override
   Stream<ManifestEntity> watchManifest(String tripId) {
@@ -38,7 +36,7 @@ class ManifestRepositoryImpl implements ManifestRepository {
               p.status != PassengerStatus.cancelled)
             p.bookingId: p.status,
       };
-      final now = _clock().toUtc();
+      final now = DateTime.now().toUtc();
 
       await localDataSource.replaceManifest(
         tripId: tripId,
@@ -102,6 +100,8 @@ class ManifestRepositoryImpl implements ManifestRepository {
     final passengers = await localDataSource.passengers(tripId);
     final storedStopId = await localDataSource.currentStopId(tripId);
     final pendingEvents = await localDataSource.openEventCount(tripId);
+    final cancelledAlerts = await localDataSource.cancelledAlertCount(tripId);
+    final serverVersion = await localDataSource.serverVersion(tripId);
 
     final foundIndex = stops.indexWhere((s) => s.id == storedStopId);
     final currentIndex = foundIndex < 0 ? 0 : foundIndex;
@@ -132,6 +132,8 @@ class ManifestRepositoryImpl implements ManifestRepository {
       tripBoarded: active.where((p) => p.status == PassengerStatus.boarded).length,
       tripTotal: active.length,
       pendingEvents: pendingEvents,
+      cancelledAlertCount: cancelledAlerts,
+      serverVersion: serverVersion,
     );
   }
 
