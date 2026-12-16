@@ -1,0 +1,75 @@
+{
+  "routes": [
+    {
+      "path_pattern": ".*/v1/driver/trips/[^/]+/manifest.*",
+      "method": "GET",
+      "feature": "manifest",
+      "description": "Get Trip Manifest",
+      "responses": [
+        {
+          "file": "manifest/success.json",
+          "status_code": 200,
+          "label": "Manifest v7"
+        },
+        {
+          "file": "manifest/newer_version.json",
+          "status_code": 200,
+          "label": "Manifest v8 (2 cancellations)"
+        },
+        {
+          "file": "_common/error_401.json",
+          "status_code": 401,
+          "label": "Unauthorized"
+        },
+        {
+          "file": "_common/error_500.json",
+          "status_code": 500,
+          "label": "Server Error"
+        }
+      ]
+    },
+    {
+      "path_pattern": ".*/v1/driver/trips/[^/]+/events.*",
+      "method": "POST",
+      "feature": "events",
+      "description": "Post Trip Events",
+      "responses": [
+        {
+          "file": "events/accepted.json",
+          "status_code": 200,
+          "label": "Accepted"
+        },
+        {
+          "file": "events/duplicate.json",
+          "status_code": 200,
+          "label": "Duplicate"
+        },
+        {
+          "file": "events/rejected_booking_cancelled.json",
+          "status_code": 200,
+          "label": "Rejected: booking cancelled"
+        },
+        {
+          "file": "events/rejected_wrong_trip.json",
+          "status_code": 200,
+          "label": "Rejected: wrong trip"
+        },
+        {
+          "file": "events/rejected_already_boarded_elsewhere.json",
+          "status_code": 200,
+          "label": "Rejected: boarded elsewhere"
+        },
+        {
+          "file": "_common/error_401.json",
+          "status_code": 401,
+          "label": "Unauthorized"
+        },
+        {
+          "file": "_common/error_500.json",
+          "status_code": 500,
+          "label": "Server Error"
+        }
+      ]
+    }
+  ]
+}
