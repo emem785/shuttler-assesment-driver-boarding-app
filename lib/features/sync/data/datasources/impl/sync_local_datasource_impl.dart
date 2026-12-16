@@ -34,8 +34,8 @@ class SyncLocalDataSourceImpl implements SyncLocalDataSource {
     final eventsByTrip = rows.groupListsBy((row) => row.tripId).values;
 
     return eventsByTrip
-        .expand((events) => events.slices(maxEvents))
-        .toList();
+              .expand((events) => events.slices(maxEvents))
+              .toList();
   }
 
   @override
