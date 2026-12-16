@@ -126,7 +126,11 @@ class SyncService {
           return _isRetryable(cause) ? _retryPolicy() : RetryPolicy.noRetry();
         })
         .collect((response) {
-          return _local.saveResults(events, response.results);
+          return _local.saveResults(
+            events,
+            response.results,
+            manifestVersion: response.manifestVersion,
+          );
         });
   }
 

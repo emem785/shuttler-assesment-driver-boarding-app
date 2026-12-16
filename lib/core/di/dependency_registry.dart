@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:get_it/get_it.dart';
 
 import '../../features/boarding/data/datasources/boarding_local_datasource.dart';
@@ -34,11 +35,17 @@ import '../../features/sync/domain/repositories/sync_repository.dart';
 import '../database/app_database.dart';
 import '../network/dio_client.dart';
 import '../network/error_interceptor.dart';
+import '../network/refresh_signals.dart';
+import '../network/simulated_connectivity.dart';
+import '../network/simulated_offline_interceptor.dart';
 
 final GetIt _getIt = GetIt.instance;
 
-void configureDependencies({AppDatabase Function()? openDatabase}) {
-  _registerCore(openDatabase ?? AppDatabase.new);
+void configureDependencies({
+  AppDatabase Function()? openDatabase,
+  Interceptor? mockInterceptor,
+}) {
+  _registerCore(openDatabase ?? AppDatabase.new, mockInterceptor);
   _registerManifestFeature();
   _registerBoardingFeature();
   _registerStopDepartureFeature();
@@ -50,11 +57,27 @@ Future<void> resetDependencies({bool dispose = true}) {
   return _getIt.reset(dispose: dispose);
 }
 
-void _registerCore(AppDatabase Function() openDatabase) {
+void _registerCore(
+  AppDatabase Function() openDatabase,
+  Interceptor? mockInterceptor,
+) {
   _getIt
-    ..registerLazySingleton<ErrorInterceptor>(ErrorInterceptor.new)
+    ..registerLazySingleton<SimulatedConnectivity>(
+      SimulatedConnectivity.new,
+      dispose: (connectivity) => connectivity.dispose(),
+    )
+    ..registerLazySingleton<RefreshSignals>(
+      () => RefreshSignals(connectivity: _getIt<SimulatedConnectivity>()),
+    )
     ..registerLazySingleton<DioClient>(
-      () => DioClient(errorInterceptor: _getIt<ErrorInterceptor>()),
+      () => DioClient(
+        interceptors: [
+          SimulatedOfflineInterceptor(_getIt<SimulatedConnectivity>()),
+          ?mockInterceptor,
+          ErrorInterceptor(),
+          LogInterceptor(),
+        ],
+      ),
     )
     ..registerLazySingleton<AppDatabase>(
       openDatabase,
@@ -122,6 +145,7 @@ void _registerSyncFeature() {
       SyncService(
         local: _getIt<SyncLocalDataSource>(),
         remote: _getIt<SyncRemoteDataSource>(),
+        connectivity: _getIt<SimulatedConnectivity>(),
       )..start(),
       dispose: (service) => service.dispose(),
     )
@@ -135,7 +159,9 @@ void _registerSyncFeature() {
 
 void _registerDebugFeature() {
   _getIt
-    ..registerLazySingleton<DebugLocalDataSource>(DebugLocalDataSourceImpl.new)
+    ..registerLazySingleton<DebugLocalDataSource>(
+      () => DebugLocalDataSourceImpl(_getIt<SimulatedConnectivity>()),
+    )
     ..registerLazySingleton<DebugRemoteDataSource>(
       () => DebugRemoteDataSourceImpl(_getIt<DioClient>().dio),
     )

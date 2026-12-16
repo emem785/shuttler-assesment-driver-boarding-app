@@ -23,6 +23,9 @@ sealed class ManifestNavigationEvent extends NavigationEvent {
       )
       ..on<ManifestSyncQueueRequested>(
         (_) => const NavigateToSyncQueue(),
+      )
+      ..on<ManifestDebugRequested>(
+        (_) => const NavigateToDebugPanel(),
       );
   }
 }
@@ -68,5 +71,14 @@ final class NavigateToSyncQueue extends ManifestNavigationEvent {
   @override
   Future<void> execute(BuildContext context) async {
     await context.router.push(const SyncQueueRoute());
+  }
+}
+
+final class NavigateToDebugPanel extends ManifestNavigationEvent {
+  const NavigateToDebugPanel();
+
+  @override
+  Future<void> execute(BuildContext context) async {
+    await context.router.push(const DebugRoute());
   }
 }

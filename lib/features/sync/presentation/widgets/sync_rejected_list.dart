@@ -69,16 +69,26 @@ class _RejectedItem extends StatelessWidget {
         AlertCard.rejection(
           who: event.who,
           when: clockLabel(event.occurredAt),
-          code: 'Rejected.',
-          detail: event.lastError ?? 'The server did not accept this event.',
-          action: 'Retry it, or discard it if it no longer applies.',
+          code: event.isBookingCancelled ? 'Booking cancelled.' : 'Rejected.',
+          detail: event.isBookingCancelled
+              ? 'Check with the rider.'
+              : event.lastError ?? 'The server did not accept this event.',
+          action: event.isBookingCancelled
+              ? 'Acknowledge once you have spoken to them.'
+              : 'Retry it, or discard it if it no longer applies.',
         ),
         Padding(
           padding: const EdgeInsets.only(left: 14),
           child: Row(
             children: [
-              TextButton(onPressed: onRetry, child: const Text('Retry')),
-              TextButton(onPressed: onDiscard, child: const Text('Discard')),
+              if (!event.isBookingCancelled)
+                TextButton(onPressed: onRetry, child: const Text('Retry')),
+              TextButton(
+                onPressed: onDiscard,
+                child: Text(
+                  event.isBookingCancelled ? 'Acknowledge' : 'Discard',
+                ),
+              ),
             ],
           ),
         ),

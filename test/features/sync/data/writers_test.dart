@@ -161,7 +161,7 @@ void main() {
     expect(remaining.single.status, PassengerStatus.boarded);
   });
 
-  Future<SyncOutboxData> rejectLatest() async {
+  Future<SyncOutboxData> rejectLatest({String reason = 'wrong_trip'}) async {
     final sync = SyncLocalDataSourceImpl(db);
     final events = (await sync.pendingRequests()).single;
     await sync.saveResults(events, [
@@ -169,7 +169,7 @@ void main() {
         EventResultDto(
           eventId: event.eventId,
           outcome: EventOutcomeDto.rejected,
-          reason: 'booking_cancelled',
+          reason: reason,
         ),
     ]);
     return events.last;

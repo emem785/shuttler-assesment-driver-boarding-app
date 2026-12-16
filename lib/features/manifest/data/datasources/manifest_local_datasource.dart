@@ -19,4 +19,6 @@ abstract interface class ManifestLocalDataSource {
   Future<TripMetaData?> tripMeta(String tripId);
   Future<String?> currentStopId(String tripId);
   Future<int> openEventCount(String tripId);
+  Future<int> cancelledAlertCount(String tripId);
+  Future<int> serverVersion(String tripId);
 }

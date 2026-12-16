@@ -14,6 +14,8 @@ class _FakeRepository implements ManifestRepository {
   final controller = StreamController<ManifestEntity>.broadcast();
   ManifestUpdateSummary summary = ManifestUpdateSummary.none;
   Object? error;
+  Completer<void>? gate;
+  int calls = 0;
 
   @override
   Stream<ManifestEntity> watchManifest(String tripId) {
@@ -23,6 +25,8 @@ class _FakeRepository implements ManifestRepository {
   @override
   Flow<ManifestUpdateSummary> refreshManifest(String tripId) {
     return flow<ManifestUpdateSummary>((collector) async {
+      calls++;
+      await gate?.future;
       final failure = error;
       if (failure != null) {
         throw failure;
@@ -41,7 +45,24 @@ const _manifest = ManifestEntity(
   tripBoarded: 0,
   tripTotal: 0,
   pendingEvents: 0,
+  cancelledAlertCount: 0,
+  serverVersion: 0,
 );
+
+ManifestEntity _behind(int serverVersion, {int pendingEvents = 0}) {
+  return ManifestEntity(
+    tripId: 'trp_1',
+    routeName: 'A to B',
+    version: 7,
+    stops: const [],
+    riders: const [],
+    tripBoarded: 0,
+    tripTotal: 0,
+    pendingEvents: pendingEvents,
+    cancelledAlertCount: 0,
+    serverVersion: serverVersion,
+  );
+}
 
 ManifestCubit _cubit(_FakeRepository repository) {
   return ManifestCubit(repository: repository);
@@ -215,4 +236,70 @@ void main() {
       ];
     },
   );
+
+  Future<void> settle() {
+    return Future<void>.delayed(Duration.zero);
+  }
+
+  test('a newer server version triggers exactly one fetch', () async {
+    final cubit = _cubit(repository);
+    await cubit.start('trp_1');
+
+    repository.controller.add(_behind(8));
+    await settle();
+    repository.controller.add(_behind(8, pendingEvents: 1));
+    await settle();
+
+    expect(repository.calls, 2);
+    await cubit.close();
+  });
+
+  test('a refresh request triggers a fetch', () async {
+    final requests = StreamController<void>();
+    final cubit = ManifestCubit(
+      repository: repository,
+      refreshRequests: requests.stream,
+    );
+    await cubit.start('trp_1');
+
+    requests.add(null);
+    await settle();
+
+    expect(repository.calls, 2);
+    await cubit.close();
+    await requests.close();
+  });
+
+  test('requests during a fetch queue one more fetch', () async {
+    final cubit = _cubit(repository);
+    repository.gate = Completer<void>();
+    final first = cubit.start('trp_1');
+    await settle();
+
+    await cubit.refresh();
+    await cubit.refresh();
+    expect(repository.calls, 1);
+
+    repository.gate!.complete();
+    await first;
+    expect(repository.calls, 2);
+    await cubit.close();
+  });
+
+  test('a second update is merged into the undismissed one', () async {
+    repository.summary = const ManifestUpdateSummary(addedBookingIds: {'b5'});
+    final cubit = _cubit(repository);
+    await cubit.start('trp_1');
+    repository.summary = const ManifestUpdateSummary(
+      addedBookingIds: {'b6'},
+      cancelledCount: 1,
+    );
+
+    await cubit.refresh();
+
+    final state = cubit.state as ManifestInitial;
+    expect(state.update.addedBookingIds, {'b5', 'b6'});
+    expect(state.update.cancelledCount, 1);
+    await cubit.close();
+  });
 }

@@ -79,11 +79,13 @@ class AppDatabase extends _$AppDatabase {
     return row?.manifestVersion ?? 0;
   }
 
-  Future<Set<String>> bookingsInOutbox() {
+  Future<Set<String>> bookingsInOutbox({OutboxStatus? status}) async {
     final query = selectOnly(syncOutbox, distinct: true)
       ..addColumns([syncOutbox.entityId]);
-    return query.map((r) => r.read(syncOutbox.entityId)!).get().then(
-      (ids) => ids.toSet(),
-    );
+    if (status != null) {
+      query.where(syncOutbox.status.equalsValue(status));
+    }
+    final rows = await query.get();
+    return {for (final row in rows) row.read(syncOutbox.entityId)!};
   }
 }

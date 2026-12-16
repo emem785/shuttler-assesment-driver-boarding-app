@@ -2,6 +2,7 @@ import 'package:collection/collection.dart';
 import 'package:drift/drift.dart';
 
 import '../../../../../core/database/app_database.dart';
+import '../../../../../core/database/server_version_key.dart';
 import '../../../domain/entities/sync_event_entity.dart';
 import '../../models/trip_events_models.dart';
 import '../sync_local_datasource.dart';
@@ -41,8 +42,9 @@ class SyncLocalDataSourceImpl implements SyncLocalDataSource {
   @override
   Future<void> saveResults(
     List<SyncOutboxData> events,
-    List<EventResultDto> results,
-  ) {
+    List<EventResultDto> results, {
+    int? manifestVersion,
+  }) {
     final resultByEventId = {for (final r in results) r.eventId: r};
 
     return _db.transaction(() async {
@@ -60,11 +62,17 @@ class SyncLocalDataSourceImpl implements SyncLocalDataSource {
             final reason = result?.reason ?? 'rejected';
             answered++;
             await _saveRejectedEvent(event, reason);
+            if (reason == bookingCancelledReason) {
+              await _cancelBooking(event.entityId);
+            }
           case EventOutcomeDto.unknown || null:
             break;
         }
       }
 
+      if (manifestVersion != null && events.isNotEmpty) {
+        await _storeServerVersion(events.first.tripId, manifestVersion);
+      }
       if (acceptedNow > 0) {
         await _addToCounter(_acceptedCountKey, acceptedNow);
       }
@@ -93,6 +101,25 @@ class SyncLocalDataSourceImpl implements SyncLocalDataSource {
   Future<void> _addToCounter(String key, int amount) async {
     final current = int.tryParse(await _readValue(key) ?? '') ?? 0;
     await _writeValue(key, '${current + amount}');
+  }
+
+  Future<void> _storeServerVersion(String tripId, int version) async {
+    final key = serverVersionKey(tripId);
+    final stored = int.tryParse(await _readValue(key) ?? '') ?? 0;
+    if (version > stored) {
+      await _writeValue(key, '$version');
+    }
+  }
+
+  Future<void> _cancelBooking(String bookingId) async {
+    await (_db.update(
+      _db.passengers,
+    )..where((p) => p.bookingId.equals(bookingId))).write(
+      PassengersCompanion(
+        status: const Value(PassengerStatus.cancelled),
+        updatedAt: Value(DateTime.now().toUtc()),
+      ),
+    );
   }
 
   @override

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:driver_boarding_app/core/database/app_database.dart';
 import 'package:driver_boarding_app/core/database/outbox_writer.dart';
+import 'package:driver_boarding_app/core/network/simulated_connectivity.dart';
 import 'package:driver_boarding_app/features/sync/data/datasources/impl/sync_local_datasource_impl.dart';
 import 'package:driver_boarding_app/features/sync/data/engine/sync_service.dart';
 import 'package:driver_boarding_app/features/sync/data/models/trip_events_models.dart';
@@ -82,6 +83,28 @@ void main() {
     await service.dispose();
     await connectivity.close();
     await db.close();
+  });
+
+  test('holds events while switched off and sends them when back on', () async {
+    build();
+    final simulated = SimulatedConnectivity(delegate: connectivity);
+    addTearDown(simulated.dispose);
+    service = SyncService(
+      local: SyncLocalDataSourceImpl(db),
+      remote: remote,
+      connectivity: simulated,
+      debounce: const Duration(milliseconds: 10),
+    );
+    await simulated.setOnline(false);
+    await queue('b1');
+    await service.start();
+    await settle();
+    expect(remote.calls, isEmpty);
+
+    await simulated.setOnline(true);
+
+    await until(queueIsEmpty);
+    expect(remote.calls, hasLength(1));
   });
 
   test('sends queued events on start as one request', () async {

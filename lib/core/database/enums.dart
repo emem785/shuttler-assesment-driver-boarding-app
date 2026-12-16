@@ -11,3 +11,5 @@ enum TripEventType {
 
   final String wireName;
 }
+
+const bookingCancelledReason = 'booking_cancelled';

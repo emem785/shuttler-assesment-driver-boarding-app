@@ -102,4 +102,25 @@ void main() {
     expect(find.text('Last sync never'), findsOneWidget);
     expect(find.text('Nothing needs your attention'), findsOneWidget);
   });
+
+  testWidgets('a cancellation is acknowledged, not retried', (tester) async {
+    await open(
+      tester,
+      snapshot: SyncSnapshot(
+        queue: const [],
+        failed: [
+          _event(2, OutboxStatus.rejected, error: bookingCancelledReason),
+        ],
+      ),
+    );
+
+    expect(
+      find.textContaining('Check with the rider.', findRichText: true),
+      findsOneWidget,
+    );
+    expect(find.text('Retry'), findsNothing);
+    await tester.tap(find.text('Acknowledge'));
+
+    expect(repository.discarded, [2]);
+  });
 }

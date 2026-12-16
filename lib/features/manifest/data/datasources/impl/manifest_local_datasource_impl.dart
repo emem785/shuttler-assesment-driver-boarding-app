@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 
 import '../../../../../core/database/app_database.dart';
 import '../../../../../core/database/current_stop_key.dart';
+import '../../../../../core/database/server_version_key.dart';
 import '../manifest_local_datasource.dart';
 
 class ManifestLocalDataSourceImpl implements ManifestLocalDataSource {
@@ -18,10 +19,11 @@ class ManifestLocalDataSourceImpl implements ManifestLocalDataSource {
     required List<Passenger> passengers,
   }) {
     return _db.transaction(() async {
-      final keep = await _db.bookingsInOutbox();
+      final inOutbox = await _db.bookingsInOutbox();
+      final unsent = await _db.bookingsInOutbox(status: OutboxStatus.pending);
 
       await _deleteInvalidStops(stops, tripId);
-      await _deleteInvalidPassengers(passengers, tripId, keep);
+      await _deleteInvalidPassengers(passengers, tripId, inOutbox);
 
       await _db.batch(
         (b) => b.insertAll(
@@ -33,7 +35,7 @@ class ManifestLocalDataSourceImpl implements ManifestLocalDataSource {
 
       final replaceable = [
         for (final p in passengers)
-          if (!keep.contains(p.bookingId)) p,
+          if (!unsent.contains(p.bookingId)) p,
       ];
 
       await _db.batch((b) => b.insertAll(_db.passengers, replaceable, mode: InsertMode.insertOrReplace));
@@ -128,6 +130,30 @@ class ManifestLocalDataSourceImpl implements ManifestLocalDataSource {
 
     final row = await query.getSingle();
     return row.read(count) ?? 0;
+  }
+
+  @override
+  Future<int> cancelledAlertCount(String tripId) async {
+    final count = _db.syncOutbox.id.count();
+    final query = _db.selectOnly(_db.syncOutbox)
+      ..addColumns([count])
+      ..where(
+        _db.syncOutbox.tripId.equals(tripId) &
+            _db.syncOutbox.status.equalsValue(OutboxStatus.rejected) &
+            _db.syncOutbox.lastError.equals(bookingCancelledReason),
+      );
+
+    final row = await query.getSingle();
+    return row.read(count) ?? 0;
+  }
+
+  @override
+  Future<int> serverVersion(String tripId) async {
+    final row = await (_db.select(
+      _db.keyValues,
+    )..where((k) => k.key.equals(serverVersionKey(tripId)))).getSingleOrNull();
+
+    return int.tryParse(row?.value ?? '') ?? 0;
   }
 
   Future<void> _deleteInvalidStops(List<RouteStop> stops, String tripId) async {

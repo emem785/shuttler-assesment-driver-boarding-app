@@ -44,7 +44,7 @@ class BoardingCubit extends Cubit<BoardingState> {
   }
 
   Future<void> submitCode(String code) async {
-    final trimmed = code.trim().toUpperCase();
+    final trimmed = code.trim();
     if (trimmed.isEmpty || state is BoardingProcessing) return;
 
     emit(const BoardingProcessing());

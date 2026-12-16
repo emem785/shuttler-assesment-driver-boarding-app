@@ -9,8 +9,9 @@ abstract interface class SyncLocalDataSource {
 
   Future<void> saveResults(
     List<SyncOutboxData> events,
-    List<EventResultDto> results,
-  );
+    List<EventResultDto> results, {
+    int? manifestVersion,
+  });
 
   Future<String> deviceId();
 

@@ -1,11 +1,9 @@
 import 'package:dio/dio.dart';
 
-import 'error_interceptor.dart';
-
 class DioClient {
-  DioClient({BaseOptions? options, ErrorInterceptor? errorInterceptor})
+  DioClient({BaseOptions? options, required List<Interceptor> interceptors})
     : dio = Dio(options) {
-    dio.interceptors.add(errorInterceptor ?? ErrorInterceptor());
+    dio.interceptors.addAll(interceptors);
   }
 
   final Dio dio;
