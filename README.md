@@ -71,7 +71,7 @@ flutter test integration_test
 
 `flutter test` fails to load any test if the project's folder path contains an apostrophe, because it breaks Flutter's generated test file. Clone into a path without one.
 
-[CI](.github/workflows/ci.yml) runs the unit and widget tests, then the integration test on an Android emulator, then builds a debug APK. It runs on pull requests and on pushes to `main`.
+[CI](.github/workflows/ci.yml) runs the unit and widget tests, then the integration test on an Android emulator, then builds a release APK, signed with the debug key. It runs on pull requests and on pushes to `main`.
 
 ## Debug panel
 
@@ -240,7 +240,7 @@ A sync round starts when the app opens, returns to the foreground or reconnects,
 
 In the order I would do them:
 
-1. **Connect a real backend.** There is no base URL or sign-in, the trip ID is fixed to `trp_8F2K`, and the Android release manifest needs the internet permission.
+1. **Connect a real backend.** There is no base URL or sign-in, and the trip ID is fixed to `trp_8F2K`.
 2. **Remove the mock and debug tools from release builds.** They are in every build so that reviewers can use them.
 3. **Let drivers undo a wrong boarding.** The API only has `boarded` and `no_show`, so this needs a new event type.
 4. **Sync in the background.** Events are only sent while the app is open. Once the retries run out, the next attempt waits for one of the triggers above and not for a timer.
