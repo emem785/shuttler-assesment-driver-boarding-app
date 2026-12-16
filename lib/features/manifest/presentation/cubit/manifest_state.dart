@@ -14,7 +14,17 @@ sealed class ManifestState extends Equatable {
 }
 
 final class ManifestInitial extends ManifestState {
-  const ManifestInitial(super.tripId);
+  const ManifestInitial(
+    super.tripId, {
+    this.update = ManifestUpdateSummary.none,
+  });
+
+  final ManifestUpdateSummary update;
+
+  @override
+  List<Object?> get props {
+    return [update];
+  }
 }
 
 final class ManifestLoaded extends ManifestState {
@@ -55,9 +65,21 @@ final class ManifestLoadFailure extends ManifestState {
   }
 }
 
-final class ManifestBoardingRequested extends ManifestState {
+sealed class ManifestNavigationRequested extends ManifestState {
+  const ManifestNavigationRequested(super.tripId, {required this.previous});
+
+  final ManifestState previous;
+
+  @override
+  List<Object?> get props {
+    return [tripId, previous];
+  }
+}
+
+final class ManifestBoardingRequested extends ManifestNavigationRequested {
   const ManifestBoardingRequested(
     super.tripId, {
+    required super.previous,
     this.stopName = '',
     this.boardedCount = 0,
     this.totalCount = 0,
@@ -69,19 +91,17 @@ final class ManifestBoardingRequested extends ManifestState {
 
   @override
   List<Object?> get props {
-    return [tripId, stopName, boardedCount, totalCount];
+    return [...super.props, stopName, boardedCount, totalCount];
   }
 }
 
-final class ManifestStopDepartureRequested extends ManifestState {
-  const ManifestStopDepartureRequested(super.tripId);
-
-  @override
-  List<Object?> get props {
-    return [tripId];
-  }
+final class ManifestStopDepartureRequested extends ManifestNavigationRequested {
+  const ManifestStopDepartureRequested(
+    super.tripId, {
+    required super.previous,
+  });
 }
 
-final class ManifestSyncQueueRequested extends ManifestState {
-  const ManifestSyncQueueRequested(super.tripId);
+final class ManifestSyncQueueRequested extends ManifestNavigationRequested {
+  const ManifestSyncQueueRequested(super.tripId, {required super.previous});
 }

@@ -11,16 +11,27 @@ class SyncCubit extends Cubit<SyncState> {
 
   final SyncRepository _repository;
   StreamSubscription<SyncSnapshot>? _snapshotSub;
-  StreamSubscription<void>? _authSub;
+  StreamSubscription<bool>? _onlineSub;
+  SyncSnapshot? _snapshot;
+  bool _online = true;
 
   void start() {
-    _authSub ??= _repository.authRequired.listen((_) => _onAuthRequired());
-    _snapshotSub ??= _repository.watchSnapshot().listen(
-      (snapshot) => emit(switch (state) {
-        final SyncLoaded s => s.copyWith(snapshot: snapshot),
-        _ => SyncLoaded(snapshot: snapshot),
-      }),
-    );
+    _snapshotSub ??= _repository.watchSnapshot().listen((snapshot) {
+      _snapshot = snapshot;
+      _publish();
+    });
+    _onlineSub ??= _repository.watchOnline().listen((online) {
+      _online = online;
+      _publish();
+    });
+  }
+
+  void _publish() {
+    final snapshot = _snapshot;
+    if (snapshot == null) {
+      return;
+    }
+    emit(SyncLoaded(snapshot: snapshot, online: _online));
   }
 
   void syncNow() {
@@ -35,17 +46,10 @@ class SyncCubit extends Cubit<SyncState> {
     return _repository.discardFailed(id);
   }
 
-  void _onAuthRequired() {
-    emit(switch (state) {
-      final SyncLoaded s => s.copyWith(authRequired: true),
-      _ => const SyncLoaded(snapshot: SyncSnapshot.empty, authRequired: true),
-    });
-  }
-
   @override
   Future<void> close() async {
     await _snapshotSub?.cancel();
-    await _authSub?.cancel();
+    await _onlineSub?.cancel();
     return super.close();
   }
 }

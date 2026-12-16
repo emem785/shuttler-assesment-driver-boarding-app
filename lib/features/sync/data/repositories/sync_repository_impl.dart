@@ -1,7 +1,6 @@
 import '../../domain/entities/sync_event_entity.dart';
 import '../../domain/repositories/sync_repository.dart';
 import '../datasources/sync_local_datasource.dart';
-import '../engine/sync_pipeline.dart';
 import '../engine/sync_service.dart';
 
 class SyncRepositoryImpl implements SyncRepository {
@@ -19,19 +18,19 @@ class SyncRepositoryImpl implements SyncRepository {
   }
 
   @override
-  Stream<void> get authRequired {
-    return syncService.events.where((e) => e is AuthRequired);
+  Stream<bool> watchOnline() {
+    return syncService.watchOnline();
   }
 
   @override
   void syncNow() {
-    syncService.syncNow();
+    syncService.requestSync();
   }
 
   @override
   Future<void> retryFailed(int id) async {
     await localDataSource.retryFailed(id);
-    syncService.syncNow();
+    syncService.requestSync();
   }
 
   @override

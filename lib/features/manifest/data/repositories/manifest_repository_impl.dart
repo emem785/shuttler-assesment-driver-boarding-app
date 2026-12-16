@@ -1,12 +1,10 @@
-import 'package:dio/dio.dart';
+import 'package:flowx/flowx.dart';
 
 import '../../../../core/database/app_database.dart';
-import '../../../../core/error/failures.dart';
 import '../../domain/entities/manifest_entity.dart';
 import '../../domain/repositories/manifest_repository.dart';
 import '../datasources/manifest_local_datasource.dart';
 import '../datasources/manifest_remote_datasource.dart';
-import '../models/manifest_model.dart';
 
 class ManifestRepositoryImpl implements ManifestRepository {
   const ManifestRepositoryImpl({
@@ -27,76 +25,72 @@ class ManifestRepositoryImpl implements ManifestRepository {
   }
 
   @override
-  Future<ManifestUpdateSummary> refreshManifest(String tripId) async {
-    final ManifestModel model;
-    try {
-      model = await remoteDataSource.fetchManifest(tripId);
-    } on DioException catch (e) {
-      final error = e.error;
-      throw error is Failure ? error : UnknownFailure(e.message);
-    }
+  Flow<ManifestUpdateSummary> refreshManifest(String tripId) {
+    return flow<ManifestUpdateSummary>((collector) async {
+      final model = await remoteDataSource.fetchManifest(tripId);
 
-    final before = await localDataSource.passengers(tripId);
-    final hadManifest = before.isNotEmpty;
-    final previous = {for (final p in before) p.bookingId: p.status};
-    final progress = {
-      for (final p in before)
-        if (p.status != PassengerStatus.booked &&
-            p.status != PassengerStatus.cancelled)
-          p.bookingId: p.status,
-    };
-    final now = _clock().toUtc();
+      final before = await localDataSource.passengers(tripId);
+      final hadManifest = before.isNotEmpty;
+      final previous = {for (final p in before) p.bookingId: p.status};
+      final progress = {
+        for (final p in before)
+          if (p.status != PassengerStatus.booked &&
+              p.status != PassengerStatus.cancelled)
+            p.bookingId: p.status,
+      };
+      final now = _clock().toUtc();
 
-    await localDataSource.replaceManifest(
-      tripId: tripId,
-      version: model.manifestVersion,
-      routeName: model.routeName,
-      stops: [
-        for (final s in model.stops)
-          RouteStop(
-            id: s.stopId,
-            tripId: tripId,
-            name: s.name,
-            sequenceOrder: s.order,
-          ),
-      ],
-      passengers: [
-        for (final b in model.bookings)
-          Passenger(
-            bookingId: b.bookingId,
-            tripId: tripId,
-            pickupStopId: b.pickupStopId,
-            fullName: b.riderFirstName,
-            seat: b.seat,
-            boardingCode: b.boardingCode,
-            status: b.isCancelled
-                ? PassengerStatus.cancelled
-                : progress[b.bookingId] ?? PassengerStatus.booked,
-            syncStatus: PassengerSyncStatus.synced,
-            updatedAt: now,
-          ),
-      ],
-    );
+      await localDataSource.replaceManifest(
+        tripId: tripId,
+        version: model.manifestVersion,
+        routeName: model.routeName,
+        stops: [
+          for (final s in model.stops)
+            RouteStop(
+              id: s.stopId,
+              tripId: tripId,
+              name: s.name,
+              sequenceOrder: s.order,
+            ),
+        ],
+        passengers: [
+          for (final b in model.bookings)
+            Passenger(
+              bookingId: b.bookingId,
+              tripId: tripId,
+              pickupStopId: b.pickupStopId,
+              fullName: b.riderFirstName,
+              seat: b.seat,
+              boardingCode: b.boardingCode,
+              status: b.isCancelled
+                  ? PassengerStatus.cancelled
+                  : progress[b.bookingId] ?? PassengerStatus.booked,
+              updatedAt: now,
+            ),
+        ],
+      );
 
-    if (!hadManifest) {
-      return ManifestUpdateSummary.none;
-    }
+      if (!hadManifest) {
+        collector.emit(ManifestUpdateSummary.none);
+        return;
+      }
 
-    final after = await localDataSource.passengers(tripId);
-    return ManifestUpdateSummary(
-      addedBookingIds: {
-        for (final p in after)
-          if (!previous.containsKey(p.bookingId)) p.bookingId,
-      },
-      cancelledCount: after
-          .where(
-            (p) =>
-                p.status == PassengerStatus.cancelled &&
-                previous.containsKey(p.bookingId) &&
-                previous[p.bookingId] != PassengerStatus.cancelled,
-          )
-          .length,
-    );
+      final after = await localDataSource.passengers(tripId);
+      collector.emit(ManifestUpdateSummary(
+        addedBookingIds: {
+          for (final p in after)
+            if (!previous.containsKey(p.bookingId)) p.bookingId,
+        },
+        cancelledCount: after
+            .where(
+              (p) =>
+                  p.status == PassengerStatus.cancelled &&
+                  previous.containsKey(p.bookingId) &&
+                  previous[p.bookingId] != PassengerStatus.cancelled,
+            )
+            .length,
+      ));
+    });
   }
 
   Future<ManifestEntity?> _load(String tripId) async {

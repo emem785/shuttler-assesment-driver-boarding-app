@@ -5,6 +5,7 @@ abstract interface class BoardingLocalDataSource {
   Future<void> recordStatus({
     required String bookingId,
     required PassengerStatus status,
+    required DateTime currentTime,
   });
 
   Future<BoardingLookupResult> lookupAndBoard({

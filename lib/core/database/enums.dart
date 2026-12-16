@@ -1,18 +1,7 @@
 
 enum PassengerStatus { booked, boarded, noShow, droppedOff, cancelled }
 
-enum PassengerSyncStatus { synced, pending, failed }
-
-enum OutboxStatus {
-  pending,
-  inFlight,
-  rejected,
-  dead;
-
-  bool get isOpen {
-    return this == pending || this == inFlight;
-  }
-}
+enum OutboxStatus { pending, rejected }
 
 enum TripEventType {
   boarded('boarded'),

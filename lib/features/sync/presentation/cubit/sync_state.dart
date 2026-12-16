@@ -16,21 +16,13 @@ final class SyncInitial extends SyncState {
 }
 
 final class SyncLoaded extends SyncState {
-  const SyncLoaded({required this.snapshot, this.authRequired = false});
+  const SyncLoaded({required this.snapshot, required this.online});
 
   final SyncSnapshot snapshot;
-
-  final bool authRequired;
-
-  SyncLoaded copyWith({SyncSnapshot? snapshot, bool? authRequired}) {
-    return SyncLoaded(
-      snapshot: snapshot ?? this.snapshot,
-      authRequired: authRequired ?? this.authRequired,
-    );
-  }
+  final bool online;
 
   @override
   List<Object?> get props {
-    return [snapshot, authRequired];
+    return [snapshot, online];
   }
 }

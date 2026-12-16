@@ -10,9 +10,9 @@ class SyncEventEntity extends Equatable {
     required this.bookingId,
     required this.type,
     required this.status,
-    required this.attempts,
     required this.occurredAt,
-    this.nextRetryAt,
+    this.passengerName,
+    this.seat,
     this.lastError,
   });
 
@@ -22,11 +22,22 @@ class SyncEventEntity extends Equatable {
   final String bookingId;
   final TripEventType type;
   final OutboxStatus status;
-  final int attempts;
   final DateTime occurredAt;
-  final DateTime? nextRetryAt;
-
+  final String? passengerName;
+  final String? seat;
   final String? lastError;
+
+  String get who {
+    final name = passengerName;
+    if (name == null || name.isEmpty) {
+      return bookingId;
+    }
+    final seatLabel = seat;
+    if (seatLabel == null || seatLabel.isEmpty) {
+      return name;
+    }
+    return '$name · $seatLabel';
+  }
 
   @override
   List<Object?> get props {
@@ -37,44 +48,39 @@ class SyncEventEntity extends Equatable {
       bookingId,
       type,
       status,
-      attempts,
       occurredAt,
-      nextRetryAt,
+      passengerName,
+      seat,
       lastError,
     ];
   }
 }
 
 class SyncSnapshot extends Equatable {
-  const SyncSnapshot({required this.queue, required this.failed});
+  const SyncSnapshot({
+    required this.queue,
+    required this.failed,
+    this.acceptedCount = 0,
+    this.lastSyncAt,
+  });
 
   static const empty = SyncSnapshot(queue: [], failed: []);
 
   final List<SyncEventEntity> queue;
-
   final List<SyncEventEntity> failed;
+  final int acceptedCount;
+  final DateTime? lastSyncAt;
 
   int get pendingCount {
-    return queue.where((e) => e.status == OutboxStatus.pending).length;
+    return queue.length;
   }
 
-  int get inFlightCount {
-    return queue.where((e) => e.status == OutboxStatus.inFlight).length;
-  }
-
-  DateTime? get nextRetryAt {
-    DateTime? earliest;
-    for (final e in queue) {
-      final at = e.nextRetryAt;
-      if (at != null && (earliest == null || at.isBefore(earliest))) {
-        earliest = at;
-      }
-    }
-    return earliest;
+  int get rejectedCount {
+    return failed.length;
   }
 
   @override
   List<Object?> get props {
-    return [queue, failed];
+    return [queue, failed, acceptedCount, lastSyncAt];
   }
 }

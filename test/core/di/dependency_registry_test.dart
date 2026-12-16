@@ -34,9 +34,12 @@ import 'package:driver_boarding_app/features/sync/data/repositories/sync_reposit
 import 'package:driver_boarding_app/features/sync/domain/repositories/sync_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../helpers/fake_connectivity.dart';
 import '../../helpers/test_db.dart';
 
 void main() {
+  setUp(stubConnectivityPlugin);
+
   tearDown(() async {
     await resetDependencies();
   });
@@ -44,7 +47,7 @@ void main() {
   test(
     'configureDependencies registers core singletons resolved via Locator.get',
     () {
-      configureDependencies();
+      configureDependencies(openDatabase: openTestDb);
 
       final interceptor = Locator.get<ErrorInterceptor>();
       final dioClient = Locator.get<DioClient>();

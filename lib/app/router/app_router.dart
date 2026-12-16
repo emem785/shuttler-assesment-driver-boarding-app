@@ -5,7 +5,6 @@ import '../../features/boarding/presentation/pages/boarding_page.dart';
 import '../../features/debug/presentation/pages/debug_page.dart';
 import '../../features/manifest/presentation/pages/manifest_page.dart';
 import '../../features/stop_departure/presentation/pages/stop_departure_page.dart';
-import '../../features/sync/presentation/pages/rejected_events_page.dart';
 import '../../features/sync/presentation/pages/sync_queue_page.dart';
 
 part 'app_router.gr.dart';
@@ -19,7 +18,6 @@ class AppRouter extends RootStackRouter {
       AutoRoute(page: BoardingRoute.page, path: '/boarding'),
       AutoRoute(page: StopDepartureRoute.page, path: '/stop-departure'),
       AutoRoute(page: SyncQueueRoute.page, path: '/sync-queue'),
-      AutoRoute(page: RejectedEventsRoute.page, path: '/rejected-events'),
       AutoRoute(page: DebugRoute.page, path: '/debug'),
     ];
   }

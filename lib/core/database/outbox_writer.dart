@@ -35,8 +35,7 @@ extension OutboxWriter on AppDatabase {
         await (delete(syncOutbox)..where(
               (t) =>
                   t.entityId.equals(draft.bookingId) &
-                  t.status.equalsValue(OutboxStatus.pending) &
-                  t.attempts.equals(0),
+                  t.status.equalsValue(OutboxStatus.pending),
             ))
             .go();
 

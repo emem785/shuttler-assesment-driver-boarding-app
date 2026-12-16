@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 
 import '../../../../../core/database/app_database.dart';
+import '../../../../../core/database/current_stop_key.dart';
 import '../manifest_local_datasource.dart';
 
 class ManifestLocalDataSourceImpl implements ManifestLocalDataSource {
@@ -17,13 +18,10 @@ class ManifestLocalDataSourceImpl implements ManifestLocalDataSource {
     required List<Passenger> passengers,
   }) {
     return _db.transaction(() async {
-      final keep = {
-        ...await _db.bookingsWithOpenEvents(),
-        ...await _failedBookings(tripId),
-      };
+      final keep = await _db.bookingsInOutbox();
 
       await _deleteInvalidStops(stops, tripId);
-      await _deleteInvalidPassengers(passengers, tripId);
+      await _deleteInvalidPassengers(passengers, tripId, keep);
 
       await _db.batch(
         (b) => b.insertAll(
@@ -33,17 +31,12 @@ class ManifestLocalDataSourceImpl implements ManifestLocalDataSource {
         ),
       );
 
-      final synchronizedPassengers = passengers.map((p) {
-        if(!keep.contains(p.bookingId)) {
-         return p.copyWith(
-            syncStatus: PassengerSyncStatus.synced,
-            rejectionReason: const Value(null),
-          );
-        }
-        return p;
-      }).toList();
+      final replaceable = [
+        for (final p in passengers)
+          if (!keep.contains(p.bookingId)) p,
+      ];
 
-      await _db.batch((b) => b.insertAll(_db.passengers, synchronizedPassengers, mode: InsertMode.insertOrReplace));
+      await _db.batch((b) => b.insertAll(_db.passengers, replaceable, mode: InsertMode.insertOrReplace));
 
       await _db
           .into(_db.tripMeta)
@@ -130,10 +123,7 @@ class ManifestLocalDataSourceImpl implements ManifestLocalDataSource {
       ..addColumns([count])
       ..where(
         _db.syncOutbox.tripId.equals(tripId) &
-        _db.syncOutbox.status.isInValues([
-          OutboxStatus.pending,
-          OutboxStatus.inFlight,
-        ]),
+        _db.syncOutbox.status.equalsValue(OutboxStatus.pending),
       );
 
     final row = await query.getSingle();
@@ -147,30 +137,14 @@ class ManifestLocalDataSourceImpl implements ManifestLocalDataSource {
       ..where((s) => s.tripId.equals(tripId) & s.id.isNotIn(newStopIds))).go();
   }
 
-  Future<void> _deleteInvalidPassengers(List<Passenger> passengers, String tripId) async {
-    final newBookingIds = passengers.map((s) => s.bookingId).toSet();
+  Future<void> _deleteInvalidPassengers(
+    List<Passenger> passengers,
+    String tripId,
+    Set<String> keep,
+  ) async {
+    final validBookingIds = {...passengers.map((p) => p.bookingId), ...keep};
 
     await (_db.delete(_db.passengers)
-      ..where((s) => s.tripId.equals(tripId) & s.bookingId.isNotIn(newBookingIds))).go();
+      ..where((s) => s.tripId.equals(tripId) & s.bookingId.isNotIn(validBookingIds))).go();
   }
-
-
-
-  static String currentStopKey(String tripId) {
-    return 'current_stop_$tripId';
-  }
-
-  Future<Set<String>> _failedBookings(String tripId) async {
-    final rows = await (_db.select(_db.passengers)
-      ..where((p) {
-        return p.tripId.equals(tripId)
-        & p.syncStatus.equalsValue(PassengerSyncStatus.failed);
-      },
-      )).get();
-
-    return rows.map((e) => e.bookingId).toSet();
-  }
-
-
-
 }

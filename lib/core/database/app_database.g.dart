@@ -362,36 +362,6 @@ class $PassengersTable extends Passengers
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
-  @override
-  late final GeneratedColumnWithTypeConverter<PassengerStatus, String> status =
-      GeneratedColumn<String>(
-        'status',
-        aliasedName,
-        false,
-        type: DriftSqlType.string,
-        requiredDuringInsert: true,
-      ).withConverter<PassengerStatus>($PassengersTable.$converterstatus);
-  @override
-  late final GeneratedColumnWithTypeConverter<PassengerSyncStatus, String>
-  syncStatus = GeneratedColumn<String>(
-    'sync_status',
-    aliasedName,
-    false,
-    type: DriftSqlType.string,
-    requiredDuringInsert: false,
-    defaultValue: Constant(PassengerSyncStatus.synced.name),
-  ).withConverter<PassengerSyncStatus>($PassengersTable.$convertersyncStatus);
-  static const VerificationMeta _rejectionReasonMeta = const VerificationMeta(
-    'rejectionReason',
-  );
-  @override
-  late final GeneratedColumn<String> rejectionReason = GeneratedColumn<String>(
-    'rejection_reason',
-    aliasedName,
-    true,
-    type: DriftSqlType.string,
-    requiredDuringInsert: false,
-  );
   static const VerificationMeta _seatMeta = const VerificationMeta('seat');
   @override
   late final GeneratedColumn<String> seat = GeneratedColumn<String>(
@@ -414,6 +384,15 @@ class $PassengersTable extends Passengers
     requiredDuringInsert: false,
     defaultValue: const Constant(''),
   );
+  @override
+  late final GeneratedColumnWithTypeConverter<PassengerStatus, String> status =
+      GeneratedColumn<String>(
+        'status',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      ).withConverter<PassengerStatus>($PassengersTable.$converterstatus);
   static const VerificationMeta _updatedAtMeta = const VerificationMeta(
     'updatedAt',
   );
@@ -431,11 +410,9 @@ class $PassengersTable extends Passengers
     tripId,
     pickupStopId,
     fullName,
-    status,
-    syncStatus,
-    rejectionReason,
     seat,
     boardingCode,
+    status,
     updatedAt,
   ];
   @override
@@ -485,15 +462,6 @@ class $PassengersTable extends Passengers
     } else if (isInserting) {
       context.missing(_fullNameMeta);
     }
-    if (data.containsKey('rejection_reason')) {
-      context.handle(
-        _rejectionReasonMeta,
-        rejectionReason.isAcceptableOrUnknown(
-          data['rejection_reason']!,
-          _rejectionReasonMeta,
-        ),
-      );
-    }
     if (data.containsKey('seat')) {
       context.handle(
         _seatMeta,
@@ -542,30 +510,20 @@ class $PassengersTable extends Passengers
         DriftSqlType.string,
         data['${effectivePrefix}full_name'],
       )!,
+      seat: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}seat'],
+      )!,
+      boardingCode: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}boarding_code'],
+      )!,
       status: $PassengersTable.$converterstatus.fromSql(
         attachedDatabase.typeMapping.read(
           DriftSqlType.string,
           data['${effectivePrefix}status'],
         )!,
       ),
-      syncStatus: $PassengersTable.$convertersyncStatus.fromSql(
-        attachedDatabase.typeMapping.read(
-          DriftSqlType.string,
-          data['${effectivePrefix}sync_status'],
-        )!,
-      ),
-      rejectionReason: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}rejection_reason'],
-      ),
-      seat: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}seat'],
-      ) ?? '',
-      boardingCode: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}boarding_code'],
-      ) ?? '',
       updatedAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}updated_at'],
@@ -580,10 +538,6 @@ class $PassengersTable extends Passengers
 
   static JsonTypeConverter2<PassengerStatus, String, String> $converterstatus =
       const EnumNameConverter<PassengerStatus>(PassengerStatus.values);
-  static JsonTypeConverter2<PassengerSyncStatus, String, String>
-  $convertersyncStatus = const EnumNameConverter<PassengerSyncStatus>(
-    PassengerSyncStatus.values,
-  );
 }
 
 class Passenger extends DataClass implements Insertable<Passenger> {
@@ -591,22 +545,18 @@ class Passenger extends DataClass implements Insertable<Passenger> {
   final String tripId;
   final String pickupStopId;
   final String fullName;
-  final PassengerStatus status;
-  final PassengerSyncStatus syncStatus;
-  final String? rejectionReason;
   final String seat;
   final String boardingCode;
+  final PassengerStatus status;
   final DateTime updatedAt;
   const Passenger({
     required this.bookingId,
     required this.tripId,
     required this.pickupStopId,
     required this.fullName,
+    required this.seat,
+    required this.boardingCode,
     required this.status,
-    required this.syncStatus,
-    this.rejectionReason,
-    this.seat = '',
-    this.boardingCode = '',
     required this.updatedAt,
   });
   @override
@@ -616,21 +566,13 @@ class Passenger extends DataClass implements Insertable<Passenger> {
     map['trip_id'] = Variable<String>(tripId);
     map['pickup_stop_id'] = Variable<String>(pickupStopId);
     map['full_name'] = Variable<String>(fullName);
+    map['seat'] = Variable<String>(seat);
+    map['boarding_code'] = Variable<String>(boardingCode);
     {
       map['status'] = Variable<String>(
         $PassengersTable.$converterstatus.toSql(status),
       );
     }
-    {
-      map['sync_status'] = Variable<String>(
-        $PassengersTable.$convertersyncStatus.toSql(syncStatus),
-      );
-    }
-    if (!nullToAbsent || rejectionReason != null) {
-      map['rejection_reason'] = Variable<String>(rejectionReason);
-    }
-    map['seat'] = Variable<String>(seat);
-    map['boarding_code'] = Variable<String>(boardingCode);
     map['updated_at'] = Variable<DateTime>(updatedAt);
     return map;
   }
@@ -641,13 +583,9 @@ class Passenger extends DataClass implements Insertable<Passenger> {
       tripId: Value(tripId),
       pickupStopId: Value(pickupStopId),
       fullName: Value(fullName),
-      status: Value(status),
-      syncStatus: Value(syncStatus),
-      rejectionReason: rejectionReason == null && nullToAbsent
-          ? const Value.absent()
-          : Value(rejectionReason),
       seat: Value(seat),
       boardingCode: Value(boardingCode),
+      status: Value(status),
       updatedAt: Value(updatedAt),
     );
   }
@@ -662,15 +600,11 @@ class Passenger extends DataClass implements Insertable<Passenger> {
       tripId: serializer.fromJson<String>(json['tripId']),
       pickupStopId: serializer.fromJson<String>(json['pickupStopId']),
       fullName: serializer.fromJson<String>(json['fullName']),
+      seat: serializer.fromJson<String>(json['seat']),
+      boardingCode: serializer.fromJson<String>(json['boardingCode']),
       status: $PassengersTable.$converterstatus.fromJson(
         serializer.fromJson<String>(json['status']),
       ),
-      syncStatus: $PassengersTable.$convertersyncStatus.fromJson(
-        serializer.fromJson<String>(json['syncStatus']),
-      ),
-      rejectionReason: serializer.fromJson<String?>(json['rejectionReason']),
-      seat: serializer.fromJson<String>(json['seat'] ?? ''),
-      boardingCode: serializer.fromJson<String>(json['boardingCode'] ?? ''),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
     );
   }
@@ -682,15 +616,11 @@ class Passenger extends DataClass implements Insertable<Passenger> {
       'tripId': serializer.toJson<String>(tripId),
       'pickupStopId': serializer.toJson<String>(pickupStopId),
       'fullName': serializer.toJson<String>(fullName),
+      'seat': serializer.toJson<String>(seat),
+      'boardingCode': serializer.toJson<String>(boardingCode),
       'status': serializer.toJson<String>(
         $PassengersTable.$converterstatus.toJson(status),
       ),
-      'syncStatus': serializer.toJson<String>(
-        $PassengersTable.$convertersyncStatus.toJson(syncStatus),
-      ),
-      'rejectionReason': serializer.toJson<String?>(rejectionReason),
-      'seat': serializer.toJson<String>(seat),
-      'boardingCode': serializer.toJson<String>(boardingCode),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
     };
   }
@@ -700,24 +630,18 @@ class Passenger extends DataClass implements Insertable<Passenger> {
     String? tripId,
     String? pickupStopId,
     String? fullName,
-    PassengerStatus? status,
-    PassengerSyncStatus? syncStatus,
-    Value<String?> rejectionReason = const Value.absent(),
     String? seat,
     String? boardingCode,
+    PassengerStatus? status,
     DateTime? updatedAt,
   }) => Passenger(
     bookingId: bookingId ?? this.bookingId,
     tripId: tripId ?? this.tripId,
     pickupStopId: pickupStopId ?? this.pickupStopId,
     fullName: fullName ?? this.fullName,
-    status: status ?? this.status,
-    syncStatus: syncStatus ?? this.syncStatus,
-    rejectionReason: rejectionReason.present
-        ? rejectionReason.value
-        : this.rejectionReason,
     seat: seat ?? this.seat,
     boardingCode: boardingCode ?? this.boardingCode,
+    status: status ?? this.status,
     updatedAt: updatedAt ?? this.updatedAt,
   );
   Passenger copyWithCompanion(PassengersCompanion data) {
@@ -728,17 +652,11 @@ class Passenger extends DataClass implements Insertable<Passenger> {
           ? data.pickupStopId.value
           : this.pickupStopId,
       fullName: data.fullName.present ? data.fullName.value : this.fullName,
-      status: data.status.present ? data.status.value : this.status,
-      syncStatus: data.syncStatus.present
-          ? data.syncStatus.value
-          : this.syncStatus,
-      rejectionReason: data.rejectionReason.present
-          ? data.rejectionReason.value
-          : this.rejectionReason,
       seat: data.seat.present ? data.seat.value : this.seat,
       boardingCode: data.boardingCode.present
           ? data.boardingCode.value
           : this.boardingCode,
+      status: data.status.present ? data.status.value : this.status,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
     );
   }
@@ -750,11 +668,9 @@ class Passenger extends DataClass implements Insertable<Passenger> {
           ..write('tripId: $tripId, ')
           ..write('pickupStopId: $pickupStopId, ')
           ..write('fullName: $fullName, ')
-          ..write('status: $status, ')
-          ..write('syncStatus: $syncStatus, ')
-          ..write('rejectionReason: $rejectionReason, ')
           ..write('seat: $seat, ')
           ..write('boardingCode: $boardingCode, ')
+          ..write('status: $status, ')
           ..write('updatedAt: $updatedAt')
           ..write(')'))
         .toString();
@@ -766,11 +682,9 @@ class Passenger extends DataClass implements Insertable<Passenger> {
     tripId,
     pickupStopId,
     fullName,
-    status,
-    syncStatus,
-    rejectionReason,
     seat,
     boardingCode,
+    status,
     updatedAt,
   );
   @override
@@ -781,11 +695,9 @@ class Passenger extends DataClass implements Insertable<Passenger> {
           other.tripId == this.tripId &&
           other.pickupStopId == this.pickupStopId &&
           other.fullName == this.fullName &&
-          other.status == this.status &&
-          other.syncStatus == this.syncStatus &&
-          other.rejectionReason == this.rejectionReason &&
           other.seat == this.seat &&
           other.boardingCode == this.boardingCode &&
+          other.status == this.status &&
           other.updatedAt == this.updatedAt);
 }
 
@@ -794,11 +706,9 @@ class PassengersCompanion extends UpdateCompanion<Passenger> {
   final Value<String> tripId;
   final Value<String> pickupStopId;
   final Value<String> fullName;
-  final Value<PassengerStatus> status;
-  final Value<PassengerSyncStatus> syncStatus;
-  final Value<String?> rejectionReason;
   final Value<String> seat;
   final Value<String> boardingCode;
+  final Value<PassengerStatus> status;
   final Value<DateTime> updatedAt;
   final Value<int> rowid;
   const PassengersCompanion({
@@ -806,11 +716,9 @@ class PassengersCompanion extends UpdateCompanion<Passenger> {
     this.tripId = const Value.absent(),
     this.pickupStopId = const Value.absent(),
     this.fullName = const Value.absent(),
-    this.status = const Value.absent(),
-    this.syncStatus = const Value.absent(),
-    this.rejectionReason = const Value.absent(),
     this.seat = const Value.absent(),
     this.boardingCode = const Value.absent(),
+    this.status = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.rowid = const Value.absent(),
   });
@@ -819,11 +727,9 @@ class PassengersCompanion extends UpdateCompanion<Passenger> {
     required String tripId,
     required String pickupStopId,
     required String fullName,
-    required PassengerStatus status,
-    this.syncStatus = const Value.absent(),
-    this.rejectionReason = const Value.absent(),
     this.seat = const Value.absent(),
     this.boardingCode = const Value.absent(),
+    required PassengerStatus status,
     required DateTime updatedAt,
     this.rowid = const Value.absent(),
   }) : bookingId = Value(bookingId),
@@ -837,11 +743,9 @@ class PassengersCompanion extends UpdateCompanion<Passenger> {
     Expression<String>? tripId,
     Expression<String>? pickupStopId,
     Expression<String>? fullName,
-    Expression<String>? status,
-    Expression<String>? syncStatus,
-    Expression<String>? rejectionReason,
     Expression<String>? seat,
     Expression<String>? boardingCode,
+    Expression<String>? status,
     Expression<DateTime>? updatedAt,
     Expression<int>? rowid,
   }) {
@@ -850,11 +754,9 @@ class PassengersCompanion extends UpdateCompanion<Passenger> {
       if (tripId != null) 'trip_id': tripId,
       if (pickupStopId != null) 'pickup_stop_id': pickupStopId,
       if (fullName != null) 'full_name': fullName,
-      if (status != null) 'status': status,
-      if (syncStatus != null) 'sync_status': syncStatus,
-      if (rejectionReason != null) 'rejection_reason': rejectionReason,
       if (seat != null) 'seat': seat,
       if (boardingCode != null) 'boarding_code': boardingCode,
+      if (status != null) 'status': status,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (rowid != null) 'rowid': rowid,
     });
@@ -865,11 +767,9 @@ class PassengersCompanion extends UpdateCompanion<Passenger> {
     Value<String>? tripId,
     Value<String>? pickupStopId,
     Value<String>? fullName,
-    Value<PassengerStatus>? status,
-    Value<PassengerSyncStatus>? syncStatus,
-    Value<String?>? rejectionReason,
     Value<String>? seat,
     Value<String>? boardingCode,
+    Value<PassengerStatus>? status,
     Value<DateTime>? updatedAt,
     Value<int>? rowid,
   }) {
@@ -878,11 +778,9 @@ class PassengersCompanion extends UpdateCompanion<Passenger> {
       tripId: tripId ?? this.tripId,
       pickupStopId: pickupStopId ?? this.pickupStopId,
       fullName: fullName ?? this.fullName,
-      status: status ?? this.status,
-      syncStatus: syncStatus ?? this.syncStatus,
-      rejectionReason: rejectionReason ?? this.rejectionReason,
       seat: seat ?? this.seat,
       boardingCode: boardingCode ?? this.boardingCode,
+      status: status ?? this.status,
       updatedAt: updatedAt ?? this.updatedAt,
       rowid: rowid ?? this.rowid,
     );
@@ -903,24 +801,16 @@ class PassengersCompanion extends UpdateCompanion<Passenger> {
     if (fullName.present) {
       map['full_name'] = Variable<String>(fullName.value);
     }
-    if (status.present) {
-      map['status'] = Variable<String>(
-        $PassengersTable.$converterstatus.toSql(status.value),
-      );
-    }
-    if (syncStatus.present) {
-      map['sync_status'] = Variable<String>(
-        $PassengersTable.$convertersyncStatus.toSql(syncStatus.value),
-      );
-    }
-    if (rejectionReason.present) {
-      map['rejection_reason'] = Variable<String>(rejectionReason.value);
-    }
     if (seat.present) {
       map['seat'] = Variable<String>(seat.value);
     }
     if (boardingCode.present) {
       map['boarding_code'] = Variable<String>(boardingCode.value);
+    }
+    if (status.present) {
+      map['status'] = Variable<String>(
+        $PassengersTable.$converterstatus.toSql(status.value),
+      );
     }
     if (updatedAt.present) {
       map['updated_at'] = Variable<DateTime>(updatedAt.value);
@@ -938,11 +828,9 @@ class PassengersCompanion extends UpdateCompanion<Passenger> {
           ..write('tripId: $tripId, ')
           ..write('pickupStopId: $pickupStopId, ')
           ..write('fullName: $fullName, ')
-          ..write('status: $status, ')
-          ..write('syncStatus: $syncStatus, ')
-          ..write('rejectionReason: $rejectionReason, ')
           ..write('seat: $seat, ')
           ..write('boardingCode: $boardingCode, ')
+          ..write('status: $status, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('rowid: $rowid')
           ..write(')'))
@@ -1046,7 +934,7 @@ class $TripMetaTable extends TripMeta
       routeName: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}route_name'],
-      ) ?? '',
+      )!,
     );
   }
 
@@ -1063,7 +951,7 @@ class TripMetaData extends DataClass implements Insertable<TripMetaData> {
   const TripMetaData({
     required this.tripId,
     required this.manifestVersion,
-    this.routeName = '',
+    required this.routeName,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1090,7 +978,7 @@ class TripMetaData extends DataClass implements Insertable<TripMetaData> {
     return TripMetaData(
       tripId: serializer.fromJson<String>(json['tripId']),
       manifestVersion: serializer.fromJson<int>(json['manifestVersion']),
-      routeName: serializer.fromJson<String>(json['routeName'] ?? ''),
+      routeName: serializer.fromJson<String>(json['routeName']),
     );
   }
   @override
@@ -1516,29 +1404,6 @@ class $SyncOutboxTable extends SyncOutbox
         requiredDuringInsert: false,
         defaultValue: Constant(OutboxStatus.pending.name),
       ).withConverter<OutboxStatus>($SyncOutboxTable.$converterstatus);
-  static const VerificationMeta _attemptsMeta = const VerificationMeta(
-    'attempts',
-  );
-  @override
-  late final GeneratedColumn<int> attempts = GeneratedColumn<int>(
-    'attempts',
-    aliasedName,
-    false,
-    type: DriftSqlType.int,
-    requiredDuringInsert: false,
-    defaultValue: const Constant(0),
-  );
-  static const VerificationMeta _nextRetryAtMeta = const VerificationMeta(
-    'nextRetryAt',
-  );
-  @override
-  late final GeneratedColumn<DateTime> nextRetryAt = GeneratedColumn<DateTime>(
-    'next_retry_at',
-    aliasedName,
-    true,
-    type: DriftSqlType.dateTime,
-    requiredDuringInsert: false,
-  );
   static const VerificationMeta _lastErrorMeta = const VerificationMeta(
     'lastError',
   );
@@ -1571,8 +1436,6 @@ class $SyncOutboxTable extends SyncOutbox
     payloadJson,
     occurredAt,
     status,
-    attempts,
-    nextRetryAt,
     lastError,
     createdAt,
   ];
@@ -1634,21 +1497,6 @@ class $SyncOutboxTable extends SyncOutbox
     } else if (isInserting) {
       context.missing(_occurredAtMeta);
     }
-    if (data.containsKey('attempts')) {
-      context.handle(
-        _attemptsMeta,
-        attempts.isAcceptableOrUnknown(data['attempts']!, _attemptsMeta),
-      );
-    }
-    if (data.containsKey('next_retry_at')) {
-      context.handle(
-        _nextRetryAtMeta,
-        nextRetryAt.isAcceptableOrUnknown(
-          data['next_retry_at']!,
-          _nextRetryAtMeta,
-        ),
-      );
-    }
     if (data.containsKey('last_error')) {
       context.handle(
         _lastErrorMeta,
@@ -1708,14 +1556,6 @@ class $SyncOutboxTable extends SyncOutbox
           data['${effectivePrefix}status'],
         )!,
       ),
-      attempts: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
-        data['${effectivePrefix}attempts'],
-      )!,
-      nextRetryAt: attachedDatabase.typeMapping.read(
-        DriftSqlType.dateTime,
-        data['${effectivePrefix}next_retry_at'],
-      ),
       lastError: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}last_error'],
@@ -1740,23 +1580,13 @@ class $SyncOutboxTable extends SyncOutbox
 
 class SyncOutboxData extends DataClass implements Insertable<SyncOutboxData> {
   final int id;
-
-  /// Idempotency key generated on the device (`event_id` on the wire).
   final String eventId;
   final String tripId;
-
-  /// The booking id the event is about.
   final String entityId;
   final TripEventType type;
-
-  /// The exact event JSON sent to the server.
   final String payloadJson;
   final DateTime occurredAt;
   final OutboxStatus status;
-  final int attempts;
-  final DateTime? nextRetryAt;
-
-  /// Last transient error, or the server's rejection reason.
   final String? lastError;
   final DateTime createdAt;
   const SyncOutboxData({
@@ -1768,8 +1598,6 @@ class SyncOutboxData extends DataClass implements Insertable<SyncOutboxData> {
     required this.payloadJson,
     required this.occurredAt,
     required this.status,
-    required this.attempts,
-    this.nextRetryAt,
     this.lastError,
     required this.createdAt,
   });
@@ -1792,10 +1620,6 @@ class SyncOutboxData extends DataClass implements Insertable<SyncOutboxData> {
         $SyncOutboxTable.$converterstatus.toSql(status),
       );
     }
-    map['attempts'] = Variable<int>(attempts);
-    if (!nullToAbsent || nextRetryAt != null) {
-      map['next_retry_at'] = Variable<DateTime>(nextRetryAt);
-    }
     if (!nullToAbsent || lastError != null) {
       map['last_error'] = Variable<String>(lastError);
     }
@@ -1813,10 +1637,6 @@ class SyncOutboxData extends DataClass implements Insertable<SyncOutboxData> {
       payloadJson: Value(payloadJson),
       occurredAt: Value(occurredAt),
       status: Value(status),
-      attempts: Value(attempts),
-      nextRetryAt: nextRetryAt == null && nullToAbsent
-          ? const Value.absent()
-          : Value(nextRetryAt),
       lastError: lastError == null && nullToAbsent
           ? const Value.absent()
           : Value(lastError),
@@ -1842,8 +1662,6 @@ class SyncOutboxData extends DataClass implements Insertable<SyncOutboxData> {
       status: $SyncOutboxTable.$converterstatus.fromJson(
         serializer.fromJson<String>(json['status']),
       ),
-      attempts: serializer.fromJson<int>(json['attempts']),
-      nextRetryAt: serializer.fromJson<DateTime?>(json['nextRetryAt']),
       lastError: serializer.fromJson<String?>(json['lastError']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
     );
@@ -1864,8 +1682,6 @@ class SyncOutboxData extends DataClass implements Insertable<SyncOutboxData> {
       'status': serializer.toJson<String>(
         $SyncOutboxTable.$converterstatus.toJson(status),
       ),
-      'attempts': serializer.toJson<int>(attempts),
-      'nextRetryAt': serializer.toJson<DateTime?>(nextRetryAt),
       'lastError': serializer.toJson<String?>(lastError),
       'createdAt': serializer.toJson<DateTime>(createdAt),
     };
@@ -1880,8 +1696,6 @@ class SyncOutboxData extends DataClass implements Insertable<SyncOutboxData> {
     String? payloadJson,
     DateTime? occurredAt,
     OutboxStatus? status,
-    int? attempts,
-    Value<DateTime?> nextRetryAt = const Value.absent(),
     Value<String?> lastError = const Value.absent(),
     DateTime? createdAt,
   }) => SyncOutboxData(
@@ -1893,8 +1707,6 @@ class SyncOutboxData extends DataClass implements Insertable<SyncOutboxData> {
     payloadJson: payloadJson ?? this.payloadJson,
     occurredAt: occurredAt ?? this.occurredAt,
     status: status ?? this.status,
-    attempts: attempts ?? this.attempts,
-    nextRetryAt: nextRetryAt.present ? nextRetryAt.value : this.nextRetryAt,
     lastError: lastError.present ? lastError.value : this.lastError,
     createdAt: createdAt ?? this.createdAt,
   );
@@ -1912,10 +1724,6 @@ class SyncOutboxData extends DataClass implements Insertable<SyncOutboxData> {
           ? data.occurredAt.value
           : this.occurredAt,
       status: data.status.present ? data.status.value : this.status,
-      attempts: data.attempts.present ? data.attempts.value : this.attempts,
-      nextRetryAt: data.nextRetryAt.present
-          ? data.nextRetryAt.value
-          : this.nextRetryAt,
       lastError: data.lastError.present ? data.lastError.value : this.lastError,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
     );
@@ -1932,8 +1740,6 @@ class SyncOutboxData extends DataClass implements Insertable<SyncOutboxData> {
           ..write('payloadJson: $payloadJson, ')
           ..write('occurredAt: $occurredAt, ')
           ..write('status: $status, ')
-          ..write('attempts: $attempts, ')
-          ..write('nextRetryAt: $nextRetryAt, ')
           ..write('lastError: $lastError, ')
           ..write('createdAt: $createdAt')
           ..write(')'))
@@ -1950,8 +1756,6 @@ class SyncOutboxData extends DataClass implements Insertable<SyncOutboxData> {
     payloadJson,
     occurredAt,
     status,
-    attempts,
-    nextRetryAt,
     lastError,
     createdAt,
   );
@@ -1967,8 +1771,6 @@ class SyncOutboxData extends DataClass implements Insertable<SyncOutboxData> {
           other.payloadJson == this.payloadJson &&
           other.occurredAt == this.occurredAt &&
           other.status == this.status &&
-          other.attempts == this.attempts &&
-          other.nextRetryAt == this.nextRetryAt &&
           other.lastError == this.lastError &&
           other.createdAt == this.createdAt);
 }
@@ -1982,8 +1784,6 @@ class SyncOutboxCompanion extends UpdateCompanion<SyncOutboxData> {
   final Value<String> payloadJson;
   final Value<DateTime> occurredAt;
   final Value<OutboxStatus> status;
-  final Value<int> attempts;
-  final Value<DateTime?> nextRetryAt;
   final Value<String?> lastError;
   final Value<DateTime> createdAt;
   const SyncOutboxCompanion({
@@ -1995,8 +1795,6 @@ class SyncOutboxCompanion extends UpdateCompanion<SyncOutboxData> {
     this.payloadJson = const Value.absent(),
     this.occurredAt = const Value.absent(),
     this.status = const Value.absent(),
-    this.attempts = const Value.absent(),
-    this.nextRetryAt = const Value.absent(),
     this.lastError = const Value.absent(),
     this.createdAt = const Value.absent(),
   });
@@ -2009,8 +1807,6 @@ class SyncOutboxCompanion extends UpdateCompanion<SyncOutboxData> {
     required String payloadJson,
     required DateTime occurredAt,
     this.status = const Value.absent(),
-    this.attempts = const Value.absent(),
-    this.nextRetryAt = const Value.absent(),
     this.lastError = const Value.absent(),
     required DateTime createdAt,
   }) : eventId = Value(eventId),
@@ -2029,8 +1825,6 @@ class SyncOutboxCompanion extends UpdateCompanion<SyncOutboxData> {
     Expression<String>? payloadJson,
     Expression<DateTime>? occurredAt,
     Expression<String>? status,
-    Expression<int>? attempts,
-    Expression<DateTime>? nextRetryAt,
     Expression<String>? lastError,
     Expression<DateTime>? createdAt,
   }) {
@@ -2043,8 +1837,6 @@ class SyncOutboxCompanion extends UpdateCompanion<SyncOutboxData> {
       if (payloadJson != null) 'payload_json': payloadJson,
       if (occurredAt != null) 'occurred_at': occurredAt,
       if (status != null) 'status': status,
-      if (attempts != null) 'attempts': attempts,
-      if (nextRetryAt != null) 'next_retry_at': nextRetryAt,
       if (lastError != null) 'last_error': lastError,
       if (createdAt != null) 'created_at': createdAt,
     });
@@ -2059,8 +1851,6 @@ class SyncOutboxCompanion extends UpdateCompanion<SyncOutboxData> {
     Value<String>? payloadJson,
     Value<DateTime>? occurredAt,
     Value<OutboxStatus>? status,
-    Value<int>? attempts,
-    Value<DateTime?>? nextRetryAt,
     Value<String?>? lastError,
     Value<DateTime>? createdAt,
   }) {
@@ -2073,8 +1863,6 @@ class SyncOutboxCompanion extends UpdateCompanion<SyncOutboxData> {
       payloadJson: payloadJson ?? this.payloadJson,
       occurredAt: occurredAt ?? this.occurredAt,
       status: status ?? this.status,
-      attempts: attempts ?? this.attempts,
-      nextRetryAt: nextRetryAt ?? this.nextRetryAt,
       lastError: lastError ?? this.lastError,
       createdAt: createdAt ?? this.createdAt,
     );
@@ -2111,12 +1899,6 @@ class SyncOutboxCompanion extends UpdateCompanion<SyncOutboxData> {
         $SyncOutboxTable.$converterstatus.toSql(status.value),
       );
     }
-    if (attempts.present) {
-      map['attempts'] = Variable<int>(attempts.value);
-    }
-    if (nextRetryAt.present) {
-      map['next_retry_at'] = Variable<DateTime>(nextRetryAt.value);
-    }
     if (lastError.present) {
       map['last_error'] = Variable<String>(lastError.value);
     }
@@ -2137,8 +1919,6 @@ class SyncOutboxCompanion extends UpdateCompanion<SyncOutboxData> {
           ..write('payloadJson: $payloadJson, ')
           ..write('occurredAt: $occurredAt, ')
           ..write('status: $status, ')
-          ..write('attempts: $attempts, ')
-          ..write('nextRetryAt: $nextRetryAt, ')
           ..write('lastError: $lastError, ')
           ..write('createdAt: $createdAt')
           ..write(')'))
@@ -2154,10 +1934,6 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $TripMetaTable tripMeta = $TripMetaTable(this);
   late final $KeyValuesTable keyValues = $KeyValuesTable(this);
   late final $SyncOutboxTable syncOutbox = $SyncOutboxTable(this);
-  late final Index idxOutboxStatusRetry = Index(
-    'idx_outbox_status_retry',
-    'CREATE INDEX idx_outbox_status_retry ON sync_outbox (status, next_retry_at)',
-  );
   late final Index idxOutboxEntity = Index(
     'idx_outbox_entity',
     'CREATE INDEX idx_outbox_entity ON sync_outbox (entity_id)',
@@ -2172,7 +1948,6 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     tripMeta,
     keyValues,
     syncOutbox,
-    idxOutboxStatusRetry,
     idxOutboxEntity,
   ];
   @override
@@ -2372,9 +2147,9 @@ typedef $$PassengersTableCreateCompanionBuilder = PassengersCompanion Function({
   required String tripId,
   required String pickupStopId,
   required String fullName,
+  Value<String> seat,
+  Value<String> boardingCode,
   required PassengerStatus status,
-  Value<PassengerSyncStatus> syncStatus,
-  Value<String?> rejectionReason,
   required DateTime updatedAt,
   Value<int> rowid,
 });
@@ -2383,9 +2158,9 @@ typedef $$PassengersTableUpdateCompanionBuilder = PassengersCompanion Function({
   Value<String> tripId,
   Value<String> pickupStopId,
   Value<String> fullName,
+  Value<String> seat,
+  Value<String> boardingCode,
   Value<PassengerStatus> status,
-  Value<PassengerSyncStatus> syncStatus,
-  Value<String?> rejectionReason,
   Value<DateTime> updatedAt,
   Value<int> rowid,
 });
@@ -2419,25 +2194,20 @@ class $$PassengersTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<String> get seat => $composableBuilder(
+    column: $table.seat,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get boardingCode => $composableBuilder(
+    column: $table.boardingCode,
+    builder: (column) => ColumnFilters(column),
+  );
+
   ColumnWithTypeConverterFilters<PassengerStatus, PassengerStatus, String>
   get status => $composableBuilder(
     column: $table.status,
     builder: (column) => ColumnWithTypeConverterFilters(column),
-  );
-
-  ColumnWithTypeConverterFilters<
-    PassengerSyncStatus,
-    PassengerSyncStatus,
-    String
-  >
-  get syncStatus => $composableBuilder(
-    column: $table.syncStatus,
-    builder: (column) => ColumnWithTypeConverterFilters(column),
-  );
-
-  ColumnFilters<String> get rejectionReason => $composableBuilder(
-    column: $table.rejectionReason,
-    builder: (column) => ColumnFilters(column),
   );
 
   ColumnFilters<DateTime> get updatedAt => $composableBuilder(
@@ -2475,18 +2245,18 @@ class $$PassengersTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get seat => $composableBuilder(
+    column: $table.seat,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get boardingCode => $composableBuilder(
+    column: $table.boardingCode,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get status => $composableBuilder(
     column: $table.status,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<String> get syncStatus => $composableBuilder(
-    column: $table.syncStatus,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<String> get rejectionReason => $composableBuilder(
-    column: $table.rejectionReason,
     builder: (column) => ColumnOrderings(column),
   );
 
@@ -2519,19 +2289,16 @@ class $$PassengersTableAnnotationComposer
   GeneratedColumn<String> get fullName =>
       $composableBuilder(column: $table.fullName, builder: (column) => column);
 
+  GeneratedColumn<String> get seat =>
+      $composableBuilder(column: $table.seat, builder: (column) => column);
+
+  GeneratedColumn<String> get boardingCode => $composableBuilder(
+    column: $table.boardingCode,
+    builder: (column) => column,
+  );
+
   GeneratedColumnWithTypeConverter<PassengerStatus, String> get status =>
       $composableBuilder(column: $table.status, builder: (column) => column);
-
-  GeneratedColumnWithTypeConverter<PassengerSyncStatus, String>
-  get syncStatus => $composableBuilder(
-    column: $table.syncStatus,
-    builder: (column) => column,
-  );
-
-  GeneratedColumn<String> get rejectionReason => $composableBuilder(
-    column: $table.rejectionReason,
-    builder: (column) => column,
-  );
 
   GeneratedColumn<DateTime> get updatedAt =>
       $composableBuilder(column: $table.updatedAt, builder: (column) => column);
@@ -2572,9 +2339,9 @@ class $$PassengersTableTableManager
                 Value<String> tripId = const Value.absent(),
                 Value<String> pickupStopId = const Value.absent(),
                 Value<String> fullName = const Value.absent(),
+                Value<String> seat = const Value.absent(),
+                Value<String> boardingCode = const Value.absent(),
                 Value<PassengerStatus> status = const Value.absent(),
-                Value<PassengerSyncStatus> syncStatus = const Value.absent(),
-                Value<String?> rejectionReason = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => PassengersCompanion(
@@ -2582,9 +2349,9 @@ class $$PassengersTableTableManager
                 tripId: tripId,
                 pickupStopId: pickupStopId,
                 fullName: fullName,
+                seat: seat,
+                boardingCode: boardingCode,
                 status: status,
-                syncStatus: syncStatus,
-                rejectionReason: rejectionReason,
                 updatedAt: updatedAt,
                 rowid: rowid,
               ),
@@ -2594,9 +2361,9 @@ class $$PassengersTableTableManager
                 required String tripId,
                 required String pickupStopId,
                 required String fullName,
+                Value<String> seat = const Value.absent(),
+                Value<String> boardingCode = const Value.absent(),
                 required PassengerStatus status,
-                Value<PassengerSyncStatus> syncStatus = const Value.absent(),
-                Value<String?> rejectionReason = const Value.absent(),
                 required DateTime updatedAt,
                 Value<int> rowid = const Value.absent(),
               }) => PassengersCompanion.insert(
@@ -2604,9 +2371,9 @@ class $$PassengersTableTableManager
                 tripId: tripId,
                 pickupStopId: pickupStopId,
                 fullName: fullName,
+                seat: seat,
+                boardingCode: boardingCode,
                 status: status,
-                syncStatus: syncStatus,
-                rejectionReason: rejectionReason,
                 updatedAt: updatedAt,
                 rowid: rowid,
               ),
@@ -2644,11 +2411,13 @@ typedef $$PassengersTableProcessedTableManager =
 typedef $$TripMetaTableCreateCompanionBuilder = TripMetaCompanion Function({
   required String tripId,
   Value<int> manifestVersion,
+  Value<String> routeName,
   Value<int> rowid,
 });
 typedef $$TripMetaTableUpdateCompanionBuilder = TripMetaCompanion Function({
   Value<String> tripId,
   Value<int> manifestVersion,
+  Value<String> routeName,
   Value<int> rowid,
 });
 
@@ -2668,6 +2437,11 @@ class $$TripMetaTableFilterComposer
 
   ColumnFilters<int> get manifestVersion => $composableBuilder(
     column: $table.manifestVersion,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get routeName => $composableBuilder(
+    column: $table.routeName,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -2690,6 +2464,11 @@ class $$TripMetaTableOrderingComposer
     column: $table.manifestVersion,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get routeName => $composableBuilder(
+    column: $table.routeName,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$TripMetaTableAnnotationComposer
@@ -2708,6 +2487,9 @@ class $$TripMetaTableAnnotationComposer
     column: $table.manifestVersion,
     builder: (column) => column,
   );
+
+  GeneratedColumn<String> get routeName =>
+      $composableBuilder(column: $table.routeName, builder: (column) => column);
 }
 
 class $$TripMetaTableTableManager
@@ -2743,20 +2525,24 @@ class $$TripMetaTableTableManager
               ({
                 Value<String> tripId = const Value.absent(),
                 Value<int> manifestVersion = const Value.absent(),
+                Value<String> routeName = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => TripMetaCompanion(
                 tripId: tripId,
                 manifestVersion: manifestVersion,
+                routeName: routeName,
                 rowid: rowid,
               ),
           createCompanionCallback:
               ({
                 required String tripId,
                 Value<int> manifestVersion = const Value.absent(),
+                Value<String> routeName = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => TripMetaCompanion.insert(
                 tripId: tripId,
                 manifestVersion: manifestVersion,
+                routeName: routeName,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -2936,8 +2722,6 @@ typedef $$SyncOutboxTableCreateCompanionBuilder = SyncOutboxCompanion Function({
   required String payloadJson,
   required DateTime occurredAt,
   Value<OutboxStatus> status,
-  Value<int> attempts,
-  Value<DateTime?> nextRetryAt,
   Value<String?> lastError,
   required DateTime createdAt,
 });
@@ -2950,8 +2734,6 @@ typedef $$SyncOutboxTableUpdateCompanionBuilder = SyncOutboxCompanion Function({
   Value<String> payloadJson,
   Value<DateTime> occurredAt,
   Value<OutboxStatus> status,
-  Value<int> attempts,
-  Value<DateTime?> nextRetryAt,
   Value<String?> lastError,
   Value<DateTime> createdAt,
 });
@@ -3005,16 +2787,6 @@ class $$SyncOutboxTableFilterComposer
   get status => $composableBuilder(
     column: $table.status,
     builder: (column) => ColumnWithTypeConverterFilters(column),
-  );
-
-  ColumnFilters<int> get attempts => $composableBuilder(
-    column: $table.attempts,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<DateTime> get nextRetryAt => $composableBuilder(
-    column: $table.nextRetryAt,
-    builder: (column) => ColumnFilters(column),
   );
 
   ColumnFilters<String> get lastError => $composableBuilder(
@@ -3077,16 +2849,6 @@ class $$SyncOutboxTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<int> get attempts => $composableBuilder(
-    column: $table.attempts,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<DateTime> get nextRetryAt => $composableBuilder(
-    column: $table.nextRetryAt,
-    builder: (column) => ColumnOrderings(column),
-  );
-
   ColumnOrderings<String> get lastError => $composableBuilder(
     column: $table.lastError,
     builder: (column) => ColumnOrderings(column),
@@ -3135,14 +2897,6 @@ class $$SyncOutboxTableAnnotationComposer
   GeneratedColumnWithTypeConverter<OutboxStatus, String> get status =>
       $composableBuilder(column: $table.status, builder: (column) => column);
 
-  GeneratedColumn<int> get attempts =>
-      $composableBuilder(column: $table.attempts, builder: (column) => column);
-
-  GeneratedColumn<DateTime> get nextRetryAt => $composableBuilder(
-    column: $table.nextRetryAt,
-    builder: (column) => column,
-  );
-
   GeneratedColumn<String> get lastError =>
       $composableBuilder(column: $table.lastError, builder: (column) => column);
 
@@ -3189,8 +2943,6 @@ class $$SyncOutboxTableTableManager
                 Value<String> payloadJson = const Value.absent(),
                 Value<DateTime> occurredAt = const Value.absent(),
                 Value<OutboxStatus> status = const Value.absent(),
-                Value<int> attempts = const Value.absent(),
-                Value<DateTime?> nextRetryAt = const Value.absent(),
                 Value<String?> lastError = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
               }) => SyncOutboxCompanion(
@@ -3202,8 +2954,6 @@ class $$SyncOutboxTableTableManager
                 payloadJson: payloadJson,
                 occurredAt: occurredAt,
                 status: status,
-                attempts: attempts,
-                nextRetryAt: nextRetryAt,
                 lastError: lastError,
                 createdAt: createdAt,
               ),
@@ -3217,8 +2967,6 @@ class $$SyncOutboxTableTableManager
                 required String payloadJson,
                 required DateTime occurredAt,
                 Value<OutboxStatus> status = const Value.absent(),
-                Value<int> attempts = const Value.absent(),
-                Value<DateTime?> nextRetryAt = const Value.absent(),
                 Value<String?> lastError = const Value.absent(),
                 required DateTime createdAt,
               }) => SyncOutboxCompanion.insert(
@@ -3230,8 +2978,6 @@ class $$SyncOutboxTableTableManager
                 payloadJson: payloadJson,
                 occurredAt: occurredAt,
                 status: status,
-                attempts: attempts,
-                nextRetryAt: nextRetryAt,
                 lastError: lastError,
                 createdAt: createdAt,
               ),

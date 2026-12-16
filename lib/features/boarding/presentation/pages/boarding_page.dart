@@ -41,6 +41,7 @@ class BoardingPage extends StatelessWidget {
         ),
       child: Scaffold(
         backgroundColor: DesignColors.ground,
+        resizeToAvoidBottomInset: true,
         body: SafeArea(child: const _BoardingBody()),
       ),
     );
@@ -78,8 +79,9 @@ class _BoardingBodyState extends State<_BoardingBody> {
     final cubit = context.read<BoardingCubit>();
     return Stack(
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+        SingleChildScrollView(
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -108,10 +110,13 @@ class _BoardingBodyState extends State<_BoardingBody> {
                       ? state.lastResult
                       : null;
                   if (lastResult == null) return const SizedBox.shrink();
-                  return BoardingLastStrip(result: lastResult);
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: BoardingLastStrip(result: lastResult),
+                  );
                 },
               ),
-              const Spacer(),
+              const SizedBox(height: 4),
               BlocBuilder<BoardingCubit, BoardingState>(
                 builder: (context, state) {
                   return BoardingCodeEntry(
@@ -120,7 +125,6 @@ class _BoardingBodyState extends State<_BoardingBody> {
                   );
                 },
               ),
-              const SizedBox(height: 16),
             ],
           ),
         ),

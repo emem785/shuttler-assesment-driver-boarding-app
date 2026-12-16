@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flowx/flowx.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/error/failures.dart';
@@ -14,7 +15,6 @@ class ManifestCubit extends Cubit<ManifestState> {
   final ManifestRepository _repository;
 
   StreamSubscription<ManifestEntity>? _subscription;
-  ManifestUpdateSummary _update = ManifestUpdateSummary.none;
 
   Future<void> start(String tripId) async {
     emit(ManifestInitial(tripId));
@@ -26,14 +26,14 @@ class ManifestCubit extends Cubit<ManifestState> {
   }
 
   Future<void> refresh() async {
-    try {
-      final summary = await _repository.refreshManifest(state.tripId);
-      if (summary.hasChanges) {
-        _showUpdate(summary);
-      }
-    } on Failure catch (failure) {
-      _onRefreshFailure(failure);
-    }
+    await _repository
+        .refreshManifest(state.tripId)
+        .catchError((error, _) =>_onRefreshFailure(Failure.from(error)))
+        .collect((summary) {
+          if (summary.hasChanges) {
+            _showUpdate(summary);
+          }
+        });
   }
 
   void dismissUpdate() {
@@ -43,37 +43,52 @@ class ManifestCubit extends Cubit<ManifestState> {
   void openBoarding(String tripId) {
     final current = state;
     final manifest = current is ManifestLoaded ? current.manifest : null;
-    _request(ManifestBoardingRequested(
+    emit(ManifestBoardingRequested(
       tripId,
+      previous: current,
       stopName: manifest?.currentStop?.name ?? '',
       boardedCount: manifest?.stopBoarded ?? 0,
       totalCount: manifest?.stopTotal ?? 0,
     ));
+    _reset();
   }
 
   void openStopDeparture(String tripId) {
-    _request(ManifestStopDepartureRequested(tripId));
+    emit(ManifestStopDepartureRequested(tripId, previous: state));
+    _reset();
   }
 
   void openSyncQueue() {
-    _request(ManifestSyncQueueRequested(state.tripId));
+    emit(ManifestSyncQueueRequested(state.tripId, previous: state));
+    _reset();
   }
 
-  void _request(ManifestState request) {
-    final previous = state;
-    emit(request);
-    emit(previous);
+  void _reset() {
+    final current = state;
+    if (current is ManifestNavigationRequested) {
+      emit(current.previous);
+    }
   }
 
   void _onManifest(ManifestEntity manifest) {
-    emit(ManifestLoaded(state.tripId ,manifest: manifest, update: _update));
+    final current = state;
+    final update = switch (current) {
+      ManifestLoaded() => current.update,
+      ManifestInitial() => current.update,
+      _ => ManifestUpdateSummary.none,
+    };
+    emit(ManifestLoaded(current.tripId, manifest: manifest, update: update));
   }
 
   void _showUpdate(ManifestUpdateSummary summary) {
-    _update = summary;
     final current = state;
-    if (current is ManifestLoaded) {
-      emit(current.copyWith(update: summary));
+    switch (current) {
+      case ManifestLoaded():
+        emit(current.copyWith(update: summary));
+      case ManifestInitial():
+        emit(ManifestInitial(current.tripId, update: summary));
+      default:
+        break;
     }
   }
 

@@ -27,7 +27,7 @@ sealed class RiderRow extends StatelessWidget {
   const factory RiderRow.checkbox({
     required String name,
     required String seat,
-    required String note,
+    String? note,
     bool checked,
     ValueChanged<bool?>? onChanged,
     Key? key,
@@ -81,13 +81,13 @@ class _RiderRowCancelled extends RiderRow {
 }
 
 class _RiderRowCheckbox extends RiderRow {
-  final String note;
+  final String? note;
   final bool checked;
   final ValueChanged<bool?>? onChanged;
   const _RiderRowCheckbox({
     required super.name,
     required super.seat,
-    required this.note,
+    this.note,
     this.checked = true,
     this.onChanged,
     super.key,
@@ -134,14 +134,16 @@ class _RiderRowCheckbox extends RiderRow {
                     ],
                   ),
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  note,
-                  style: DesignFonts.displayStyle(
-                    fontSize: 12,
-                    color: DesignColors.grey,
+                if (note != null) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    note!,
+                    style: DesignFonts.displayStyle(
+                      fontSize: 12,
+                      color: DesignColors.grey,
+                    ),
                   ),
-                ),
+                ],
               ],
             ),
           ),

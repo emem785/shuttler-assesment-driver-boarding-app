@@ -19,7 +19,7 @@ class AppDatabase extends _$AppDatabase {
 
   @override
   int get schemaVersion {
-    return 2;
+    return 4;
   }
 
   @override
@@ -34,8 +34,25 @@ class AppDatabase extends _$AppDatabase {
           await m.addColumn(passengers, passengers.boardingCode as GeneratedColumn);
           await m.addColumn(tripMeta, tripMeta.routeName as GeneratedColumn);
         }
+        if (from < 3) {
+          await _simplifyOutbox(m);
+        }
+        if (from < 4) {
+          await m.alterTable(TableMigration(passengers));
+        }
       },
     );
+  }
+
+  Future<void> _simplifyOutbox(Migrator m) async {
+    await customStatement(
+      "UPDATE sync_outbox SET status = 'pending' WHERE status = 'inFlight'",
+    );
+    await customStatement(
+      "UPDATE sync_outbox SET status = 'rejected' WHERE status = 'dead'",
+    );
+    await customStatement('DROP INDEX IF EXISTS idx_outbox_status_retry');
+    await m.alterTable(TableMigration(syncOutbox));
   }
 
   static const _deviceIdKey = 'device_id';
@@ -62,18 +79,9 @@ class AppDatabase extends _$AppDatabase {
     return row?.manifestVersion ?? 0;
   }
 
-  Future<Set<String>> bookingsWithOpenEvents([Iterable<String>? bookingIds]) {
+  Future<Set<String>> bookingsInOutbox() {
     final query = selectOnly(syncOutbox, distinct: true)
-      ..addColumns([syncOutbox.entityId])
-      ..where(
-        syncOutbox.status.isInValues([
-          OutboxStatus.pending,
-          OutboxStatus.inFlight,
-        ]),
-      );
-    if (bookingIds != null) {
-      query.where(syncOutbox.entityId.isIn(bookingIds));
-    }
+      ..addColumns([syncOutbox.entityId]);
     return query.map((r) => r.read(syncOutbox.entityId)!).get().then(
       (ids) => ids.toSet(),
     );

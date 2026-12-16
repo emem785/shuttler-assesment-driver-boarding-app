@@ -1,6 +1,16 @@
+import 'package:dio/dio.dart';
 
 sealed class Failure implements Exception {
   const Failure([this.message]);
+
+  factory Failure.from(Object error) {
+    return switch (error) {
+      final Failure failure => failure,
+      DioException(error: final Failure failure) => failure,
+      DioException(:final message) => UnknownFailure(message),
+      _ => const UnknownFailure(),
+    };
+  }
 
   final String? message;
 }

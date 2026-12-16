@@ -6,10 +6,12 @@ import 'package:flutter/material.dart' as flutter_material;
 import 'package:flutter_test/flutter_test.dart';
 
 import 'helpers/test_db.dart';
+import 'helpers/fake_connectivity.dart';
 import 'helpers/fixture_http_adapter.dart';
 
 void main() {
   setUp(() {
+    stubConnectivityPlugin();
     configureDependencies(openDatabase: openTestDb);
     stubApiWithMockResponses();
   });
@@ -44,18 +46,14 @@ void main() {
     expect(find.text('Mock Sheet'), findsOneWidget);
   });
 
-  test('AppRouter registers all 6 placeholder routes', () {
+  test('AppRouter registers all 5 routes', () {
     final router = AppRouter();
 
-    expect(router.routes.length, 6);
+    expect(router.routes.length, 5);
     expect(router.routeCollection.containsKey(ManifestRoute.name), isTrue);
     expect(router.routeCollection.containsKey(BoardingRoute.name), isTrue);
     expect(router.routeCollection.containsKey(StopDepartureRoute.name), isTrue);
     expect(router.routeCollection.containsKey(SyncQueueRoute.name), isTrue);
-    expect(
-      router.routeCollection.containsKey(RejectedEventsRoute.name),
-      isTrue,
-    );
     expect(router.routeCollection.containsKey(DebugRoute.name), isTrue);
   });
 }

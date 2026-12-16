@@ -29,10 +29,7 @@ import '../../features/sync/data/datasources/sync_local_datasource.dart';
 import '../../features/sync/data/datasources/sync_remote_datasource.dart';
 import '../../features/sync/data/datasources/impl/sync_remote_datasource_impl.dart';
 import '../../features/sync/data/repositories/sync_repository_impl.dart';
-import '../../features/sync/data/engine/sync_engine.dart';
-import '../../features/sync/data/engine/sync_pipeline.dart';
 import '../../features/sync/data/engine/sync_service.dart';
-import '../../features/sync/data/engine/sync_triggers.dart';
 import '../../features/sync/domain/repositories/sync_repository.dart';
 import '../database/app_database.dart';
 import '../network/dio_client.dart';
@@ -65,10 +62,6 @@ void _registerCore(AppDatabase Function() openDatabase) {
     );
 }
 
-void _notifySync() {
-  _getIt<SyncService>().notifyMutation();
-}
-
 void _registerManifestFeature() {
   _getIt
     ..registerLazySingleton<ManifestLocalDataSource>(
@@ -88,10 +81,7 @@ void _registerManifestFeature() {
 void _registerBoardingFeature() {
   _getIt
     ..registerLazySingleton<BoardingLocalDataSource>(
-      () => BoardingLocalDataSourceImpl(
-        _getIt<AppDatabase>(),
-        onEventsQueued: _notifySync,
-      ),
+      () => BoardingLocalDataSourceImpl(_getIt<AppDatabase>()),
     )
     ..registerLazySingleton<BoardingRemoteDataSource>(
       () => BoardingRemoteDataSourceImpl(_getIt<DioClient>().dio),
@@ -107,10 +97,7 @@ void _registerBoardingFeature() {
 void _registerStopDepartureFeature() {
   _getIt
     ..registerLazySingleton<StopDepartureLocalDataSource>(
-      () => StopDepartureLocalDataSourceImpl(
-        _getIt<AppDatabase>(),
-        onEventsQueued: _notifySync,
-      ),
+      () => StopDepartureLocalDataSourceImpl(_getIt<AppDatabase>()),
     )
     ..registerLazySingleton<StopDepartureRemoteDataSource>(
       () => StopDepartureRemoteDataSourceImpl(_getIt<DioClient>().dio),
@@ -131,26 +118,11 @@ void _registerSyncFeature() {
     ..registerLazySingleton<SyncRemoteDataSource>(
       () => SyncRemoteDataSourceImpl(_getIt<DioClient>().dio),
     )
-    ..registerLazySingleton<SyncTriggers>(SyncTriggers.new)
-    ..registerLazySingleton<SyncEngine>(
-      () => SyncEngine(
+    ..registerSingleton<SyncService>(
+      SyncService(
         local: _getIt<SyncLocalDataSource>(),
         remote: _getIt<SyncRemoteDataSource>(),
-      ),
-    )
-    ..registerLazySingleton<SyncPipeline>(
-      () => SyncPipeline(
-        engine: _getIt<SyncEngine>(),
-        local: _getIt<SyncLocalDataSource>(),
-        triggers: _getIt<SyncTriggers>(),
-      ),
-    )
-    ..registerSingleton<SyncService>(
-        SyncService(
-          pipeline: _getIt<SyncPipeline>(),
-          triggers: _getIt<SyncTriggers>(),
-          engine: _getIt<SyncEngine>(),
-        )..start(),
+      )..start(),
       dispose: (service) => service.dispose(),
     )
     ..registerLazySingleton<SyncRepository>(

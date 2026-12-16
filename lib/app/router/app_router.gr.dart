@@ -126,35 +126,50 @@ class ManifestRoute extends PageRouteInfo<void> {
 }
 
 /// generated route for
-/// [RejectedEventsPage]
-class RejectedEventsRoute extends PageRouteInfo<void> {
-  const RejectedEventsRoute({List<PageRouteInfo>? children})
-    : super(RejectedEventsRoute.name, initialChildren: children);
-
-  static const String name = 'RejectedEventsRoute';
-
-  static PageInfo page = PageInfo(
-    name,
-    builder: (data) {
-      return const RejectedEventsPage();
-    },
-  );
-}
-
-/// generated route for
 /// [StopDeparturePage]
-class StopDepartureRoute extends PageRouteInfo<void> {
-  const StopDepartureRoute({List<PageRouteInfo>? children})
-    : super(StopDepartureRoute.name, initialChildren: children);
+class StopDepartureRoute extends PageRouteInfo<StopDepartureRouteArgs> {
+  StopDepartureRoute({
+    required String tripId,
+    Key? key,
+    List<PageRouteInfo>? children,
+  }) : super(
+         StopDepartureRoute.name,
+         args: StopDepartureRouteArgs(tripId: tripId, key: key),
+         initialChildren: children,
+       );
 
   static const String name = 'StopDepartureRoute';
 
   static PageInfo page = PageInfo(
     name,
     builder: (data) {
-      return const StopDeparturePage();
+      final args = data.argsAs<StopDepartureRouteArgs>();
+      return StopDeparturePage(tripId: args.tripId, key: args.key);
     },
   );
+}
+
+class StopDepartureRouteArgs {
+  const StopDepartureRouteArgs({required this.tripId, this.key});
+
+  final String tripId;
+
+  final Key? key;
+
+  @override
+  String toString() {
+    return 'StopDepartureRouteArgs{tripId: $tripId, key: $key}';
+  }
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    if (other is! StopDepartureRouteArgs) return false;
+    return tripId == other.tripId && key == other.key;
+  }
+
+  @override
+  int get hashCode => tripId.hashCode ^ key.hashCode;
 }
 
 /// generated route for

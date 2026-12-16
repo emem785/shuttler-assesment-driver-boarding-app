@@ -1,30 +1,27 @@
-import 'package:drift/drift.dart' show Value;
 import 'package:driver_boarding_app/core/database/app_database.dart';
 import 'package:driver_boarding_app/features/boarding/data/datasources/impl/boarding_local_datasource_impl.dart';
 import 'package:driver_boarding_app/features/boarding/domain/entities/passenger_status_rules.dart';
 import 'package:driver_boarding_app/features/manifest/data/datasources/impl/manifest_local_datasource_impl.dart';
 import 'package:driver_boarding_app/features/stop_departure/data/datasources/impl/stop_departure_local_datasource_impl.dart';
+import 'package:driver_boarding_app/features/sync/data/datasources/impl/sync_local_datasource_impl.dart';
+import 'package:driver_boarding_app/features/sync/data/models/trip_events_models.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../helpers/test_db.dart';
 
 void main() {
   late AppDatabase db;
-  var notified = 0;
+  final currentTime = DateTime.utc(2026, 1, 1, 8);
 
   setUp(() async {
     db = openTestDb();
-    notified = 0;
   });
   tearDown(() => db.close());
 
   group('BoardingLocalDataSource.recordStatus', () {
     late BoardingLocalDataSourceImpl boarding;
     setUp(() async {
-      boarding = BoardingLocalDataSourceImpl(
-        db,
-        onEventsQueued: () => notified++,
-      );
+      boarding = BoardingLocalDataSourceImpl(db);
       await seedPassenger(db, bookingId: 'b1');
     });
 
@@ -32,15 +29,14 @@ void main() {
       await boarding.recordStatus(
         bookingId: 'b1',
         status: PassengerStatus.boarded,
+        currentTime: currentTime,
       );
 
       final p = await passenger(db, 'b1');
       expect(p.status, PassengerStatus.boarded);
-      expect(p.syncStatus, PassengerSyncStatus.pending);
       final row = (await outboxRows(db)).single;
       expect(row.type, TripEventType.boarded);
       expect(row.tripId, 'trip_1');
-      expect(notified, 1);
     });
 
     test('refuses a change that is not allowed and queues nothing', () async {
@@ -48,11 +44,11 @@ void main() {
         boarding.recordStatus(
           bookingId: 'b1',
           status: PassengerStatus.droppedOff,
+          currentTime: currentTime,
         ),
         throwsA(isA<InvalidStatusChange>()),
       );
       expect(await outboxRows(db), isEmpty);
-      expect(notified, 0);
     });
 
     test('refuses an unknown booking', () async {
@@ -60,6 +56,7 @@ void main() {
         boarding.recordStatus(
           bookingId: 'nope',
           status: PassengerStatus.boarded,
+          currentTime: currentTime,
         ),
         throwsA(isA<InvalidStatusChange>()),
       );
@@ -69,41 +66,48 @@ void main() {
       await boarding.recordStatus(
         bookingId: 'b1',
         status: PassengerStatus.boarded,
+        currentTime: currentTime,
       );
       await boarding.recordStatus(
         bookingId: 'b1',
         status: PassengerStatus.droppedOff,
+        currentTime: currentTime,
       );
       expect(await outboxRows(db), hasLength(1));
-      expect((await passenger(db, 'b1')).status, PassengerStatus.droppedOff);
+      final p = await passenger(db, 'b1');
+      expect(p.status, PassengerStatus.droppedOff);
     });
   });
 
-  test('departStop marks every booked passenger at the stop no-show', () async {
+  test('departStop marks selected booked passengers at the stop no-show', () async {
     await seedPassenger(db, bookingId: 'b1');
     await seedPassenger(db, bookingId: 'b2');
     await seedPassenger(db, bookingId: 'b3', status: PassengerStatus.boarded);
     await seedPassenger(db, bookingId: 'b4', stopId: 'stop_2');
 
-    final stops = StopDepartureLocalDataSourceImpl(
-      db,
-      onEventsQueued: () => notified++,
+    final stops = StopDepartureLocalDataSourceImpl(db);
+    final count = await stops.departStop(
+      tripId: 'trip_1',
+      stopId: 'stop_1',
+      noShowBookingIds: {'b1', 'b2', 'b3', 'b4'},
     );
-    final count = await stops.departStop(tripId: 'trip_1', stopId: 'stop_1');
 
     expect(count, 2);
     final rows = await outboxRows(db);
     expect(rows.map((r) => r.entityId), unorderedEquals(['b1', 'b2']));
     expect(rows.every((r) => r.type == TripEventType.noShow), isTrue);
     expect((await passenger(db, 'b4')).status, PassengerStatus.booked);
-    expect(notified, 1);
   });
 
   test('replaceManifest keeps passengers with unsent changes', () async {
     await seedPassenger(db, bookingId: 'b1');
     await seedPassenger(db, bookingId: 'b2');
     await BoardingLocalDataSourceImpl(db)
-        .recordStatus(bookingId: 'b1', status: PassengerStatus.boarded);
+        .recordStatus(
+          bookingId: 'b1',
+          status: PassengerStatus.boarded,
+          currentTime: currentTime,
+        );
 
     Passenger server(String id) {
       return Passenger(
@@ -114,7 +118,6 @@ void main() {
         seat: '1A',
         boardingCode: 'CODE$id',
         status: PassengerStatus.booked,
-        syncStatus: PassengerSyncStatus.synced,
         updatedAt: DateTime.utc(2026, 12, 8, 7),
       );
     }
@@ -130,75 +133,101 @@ void main() {
 
     final b1 = await passenger(db, 'b1');
     expect(b1.status, PassengerStatus.boarded, reason: 'offline change kept');
-    expect(b1.syncStatus, PassengerSyncStatus.pending);
     expect((await passenger(db, 'b2')).fullName, 'Server b2');
     expect((await passenger(db, 'b5')).fullName, 'Server b5');
     expect(await manifest.manifestVersion('trip_1'), 9);
   });
 
-  test(
-    'replaceManifest keeps rejected passengers until acknowledged',
-    () async {
-      await seedPassenger(db, bookingId: 'b1', status: PassengerStatus.boarded);
-      await seedPassenger(db, bookingId: 'b2', status: PassengerStatus.boarded);
-      await (db.update(
-        db.passengers,
-      )..where((p) => p.bookingId.isIn(['b1', 'b2']))).write(
-        const PassengersCompanion(
-          syncStatus: Value(PassengerSyncStatus.failed),
-          rejectionReason: Value('booking cancelled'),
-        ),
-      );
-
-      final serverB1 = Passenger(
-        bookingId: 'b1',
-        tripId: 'trip_1',
-        pickupStopId: 'stop_1',
-        fullName: 'Server b1',
-        seat: '1A',
-        boardingCode: 'CODEb1',
-        status: PassengerStatus.cancelled,
-        syncStatus: PassengerSyncStatus.synced,
-        updatedAt: DateTime.utc(2026, 12, 8, 7),
-      );
-
-      await ManifestLocalDataSourceImpl(db).replaceManifest(
-        tripId: 'trip_1',
-        version: 10,
-        routeName: 'Route',
-        stops: const [],
-        passengers: [serverB1],
-      );
-
-      final b1 = await passenger(db, 'b1');
-      expect(b1.syncStatus, PassengerSyncStatus.failed);
-      expect(b1.rejectionReason, 'booking cancelled');
-      expect(b1.status, PassengerStatus.boarded);
-      final b2 = await passenger(db, 'b2');
-      expect(b2.syncStatus, PassengerSyncStatus.failed);
-      expect(b2.rejectionReason, 'booking cancelled');
-    },
-  );
-
-  test('replaceManifest drops a rejected passenger once discarded', () async {
-    await seedPassenger(db, bookingId: 'b1', status: PassengerStatus.boarded);
-    await (db.update(
-      db.passengers,
-    )..where((p) => p.bookingId.equals('b1'))).write(
-      const PassengersCompanion(
-        syncStatus: Value(PassengerSyncStatus.synced),
-        rejectionReason: Value(null),
-      ),
-    );
+  test('replaceManifest keeps an unsent passenger the server dropped', () async {
+    await seedPassenger(db, bookingId: 'b1');
+    await seedPassenger(db, bookingId: 'b2');
+    await BoardingLocalDataSourceImpl(db)
+        .recordStatus(
+          bookingId: 'b1',
+          status: PassengerStatus.boarded,
+          currentTime: currentTime,
+        );
 
     await ManifestLocalDataSourceImpl(db).replaceManifest(
       tripId: 'trip_1',
-      version: 11,
+      version: 9,
       routeName: 'Route',
       stops: const [],
       passengers: const [],
     );
 
-    expect(await (db.select(db.passengers)).get(), isEmpty);
+    final remaining = await db.select(db.passengers).get();
+    expect(remaining.map((p) => p.bookingId), ['b1']);
+    expect(remaining.single.status, PassengerStatus.boarded);
   });
+
+  Future<SyncOutboxData> rejectLatest() async {
+    final sync = SyncLocalDataSourceImpl(db);
+    final events = (await sync.pendingRequests()).single;
+    await sync.saveResults(events, [
+      for (final event in events)
+        EventResultDto(
+          eventId: event.eventId,
+          outcome: EventOutcomeDto.rejected,
+          reason: 'booking_cancelled',
+        ),
+    ]);
+    return events.last;
+  }
+
+  Future<void> replaceWithEmptyManifest() {
+    return ManifestLocalDataSourceImpl(db).replaceManifest(
+      tripId: 'trip_1',
+      version: 10,
+      routeName: 'Route',
+      stops: const [],
+      passengers: const [],
+    );
+  }
+
+  Future<void> board(String bookingId, PassengerStatus status) {
+    return BoardingLocalDataSourceImpl(db).recordStatus(
+      bookingId: bookingId,
+      status: status,
+      currentTime: currentTime,
+    );
+  }
+
+  test('replaceManifest keeps a rejected passenger until discarded', () async {
+    await seedPassenger(db, bookingId: 'b1');
+    await board('b1', PassengerStatus.boarded);
+    final rejected = await rejectLatest();
+
+    await replaceWithEmptyManifest();
+    expect((await passenger(db, 'b1')).status, PassengerStatus.boarded);
+
+    await SyncLocalDataSourceImpl(db).discardFailed(rejected.id);
+    await replaceWithEmptyManifest();
+    expect(await db.select(db.passengers).get(), isEmpty);
+  });
+
+  test(
+    'replaceManifest keeps a passenger while another rejected event remains',
+    () async {
+      await seedPassenger(db, bookingId: 'b1');
+      await board('b1', PassengerStatus.noShow);
+      await rejectLatest();
+      await board('b1', PassengerStatus.boarded);
+      final second = await rejectLatest();
+
+      final sync = SyncLocalDataSourceImpl(db);
+      await sync.retryFailed(second.id);
+      final retried = (await sync.pendingRequests()).single;
+      await sync.saveResults(retried, [
+        EventResultDto(
+          eventId: retried.single.eventId,
+          outcome: EventOutcomeDto.accepted,
+        ),
+      ]);
+      await replaceWithEmptyManifest();
+
+      expect(await outboxRows(db), hasLength(1));
+      expect(await db.select(db.passengers).get(), hasLength(1));
+    },
+  );
 }

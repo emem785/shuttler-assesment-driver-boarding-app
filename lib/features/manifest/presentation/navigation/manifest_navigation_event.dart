@@ -58,7 +58,7 @@ final class NavigateToStopDeparture extends ManifestNavigationEvent {
 
   @override
   Future<void> execute(BuildContext context) async {
-    await context.router.push(const StopDepartureRoute());
+    await context.router.push(StopDepartureRoute(tripId: tripId));
   }
 }
 

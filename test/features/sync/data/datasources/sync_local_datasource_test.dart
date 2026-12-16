@@ -2,7 +2,7 @@ import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:driver_boarding_app/core/database/app_database.dart';
 import 'package:driver_boarding_app/core/database/outbox_writer.dart';
 import 'package:driver_boarding_app/features/sync/data/datasources/impl/sync_local_datasource_impl.dart';
-import 'package:driver_boarding_app/features/sync/domain/entities/item_outcome.dart';
+import 'package:driver_boarding_app/features/sync/data/models/trip_events_models.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../../helpers/test_db.dart';
@@ -15,12 +15,7 @@ void main() {
   setUp(() async {
     db = openTestDb();
     now = DateTime.utc(2026, 12, 8, 6);
-    local = SyncLocalDataSourceImpl(
-      db,
-      clock: () => now,
-      maxAttempts: 3,
-      maxJitter: Duration.zero,
-    );
+    local = SyncLocalDataSourceImpl(db);
     for (final id in ['b1', 'b2', 'b3']) {
       await seedPassenger(db, bookingId: id);
     }
@@ -41,13 +36,22 @@ void main() {
         occurredAt: now,
       ),
     ], now: now);
-    await (db.update(db.passengers)
-          ..where((p) => p.bookingId.equals(bookingId)))
-        .write(
-          const PassengersCompanion(
-            syncStatus: Value(PassengerSyncStatus.pending),
-          ),
-        );
+  }
+
+  Future<List<SyncOutboxData>> pending() async {
+    return (await local.pendingRequests()).single;
+  }
+
+  EventResultDto result(
+    SyncOutboxData event,
+    EventOutcomeDto outcome, {
+    String? reason,
+  }) {
+    return EventResultDto(
+      eventId: event.eventId,
+      outcome: outcome,
+      reason: reason,
+    );
   }
 
   group('enqueue', () {
@@ -72,190 +76,150 @@ void main() {
       expect(rows.single.payloadJson, contains('"type":"no_show"'));
     });
 
-    test('a correction queues behind an event already in flight', () async {
+    test('a correction replaces an event that is being sent', () async {
       await enqueue('b1');
-      await local.claimDueBatch();
+      final sending = await pending();
       await enqueue('b1', type: TripEventType.noShow);
-
-      final rows = await outboxRows(db);
-      expect(rows.map((r) => r.status), [
-        OutboxStatus.inFlight,
-        OutboxStatus.pending,
+      await local.saveResults(sending, [
+        result(sending.single, EventOutcomeDto.rejected, reason: 'wrong_trip'),
       ]);
+
+      final row = (await outboxRows(db)).single;
+      expect(row.type, TripEventType.noShow);
+      expect(row.status, OutboxStatus.pending);
     });
   });
 
-  group('claimDueBatch', () {
-    test('claims one event per booking, oldest first', () async {
-      await enqueue('b1');
-      await local.claimDueBatch();
-      await enqueue('b1', type: TripEventType.noShow);
-      await enqueue('b2');
+  group('watchNewEvents', () {
+    late int notifications;
 
-      final batch = await local.claimDueBatch();
-      expect(batch.map((r) => r.entityId), ['b2']);
+    setUp(() {
+      notifications = 0;
+      final subscription = local.watchNewEvents().listen((_) {
+        notifications++;
+      });
+      addTearDown(subscription.cancel);
     });
 
-    test('claims a single trip per batch and respects the limit', () async {
-      await seedPassenger(db, bookingId: 'x1', tripId: 'trip_2');
+    test('reports a queued event once it is committed', () async {
+      await db.transaction(() async {
+        await enqueue('b1');
+        await pumpEventQueue();
+        expect(notifications, 0);
+      });
+      await pumpEventQueue();
+      expect(notifications, 1);
+    });
+
+    test('ignores saved results', () async {
+      await enqueue('b1');
+      await enqueue('b2');
+      final events = await pending();
+      await pumpEventQueue();
+      notifications = 0;
+
+      await local.saveResults(events, [
+        result(events.first, EventOutcomeDto.accepted),
+        result(events.last, EventOutcomeDto.rejected),
+      ]);
+      await pumpEventQueue();
+      expect(notifications, 0);
+    });
+  });
+
+  group('pendingRequests', () {
+    test('is empty when nothing is queued', () async {
+      expect(await local.pendingRequests(), isEmpty);
+    });
+
+    test('groups events by trip, oldest first', () async {
       await enqueue('b1');
       await enqueue('x1', tripId: 'trip_2');
       await enqueue('b2');
-      await enqueue('b3');
 
-      final batch = await local.claimDueBatch(limit: 2);
-      expect(batch.map((r) => r.entityId), ['b1', 'b2']);
-      expect(batch.every((r) => r.tripId == 'trip_1'), isTrue);
+      final requests = await local.pendingRequests();
+      expect(requests.map((r) => r.map((e) => e.entityId)), [
+        ['b1', 'b2'],
+        ['x1'],
+      ]);
     });
 
-    test('skips events waiting on back-off', () async {
+    test('splits a trip that exceeds the limit', () async {
       await enqueue('b1');
-      final claimed = await local.claimDueBatch();
-      await local.settle(claimed, {
-        claimed.single.eventId: const ItemTransientFailure('offline'),
-      });
+      await enqueue('b2');
+      await enqueue('b3');
 
-      expect(await local.claimDueBatch(), isEmpty);
-      now = now.add(const Duration(seconds: 3));
-      expect(await local.claimDueBatch(), hasLength(1));
+      final requests = await local.pendingRequests(maxEvents: 2);
+      expect(requests.map((r) => r.map((e) => e.entityId)), [
+        ['b1', 'b2'],
+        ['b3'],
+      ]);
+    });
+
+    test('skips rejected events', () async {
+      await enqueue('b1');
+      final events = await pending();
+      await local.saveResults(events, [
+        result(events.single, EventOutcomeDto.rejected),
+      ]);
+      expect(await local.pendingRequests(), isEmpty);
     });
   });
 
-  group('settle', () {
-    test('success deletes the event and marks the passenger synced', () async {
-      await enqueue('b1');
-      final claimed = await local.claimDueBatch();
-      final result = await local.settle(claimed, {
-        claimed.single.eventId: const ItemSucceeded(),
+  group('saveResults', () {
+    for (final outcome in [
+      EventOutcomeDto.accepted,
+      EventOutcomeDto.duplicate,
+    ]) {
+      test('${outcome.name} clears the event',
+          () async {
+        await enqueue('b1');
+        final events = await pending();
+        await local.saveResults(events, [result(events.single, outcome)]);
+
+        expect(await outboxRows(db), isEmpty);
       });
+    }
 
-      expect(result.succeeded, 1);
-      expect(await outboxRows(db), isEmpty);
-      expect((await passenger(db, 'b1')).syncStatus, PassengerSyncStatus.synced);
-    });
-
-    test('success keeps the passenger pending while newer events wait',
+    test('rejection keeps the event and its reason',
         () async {
       await enqueue('b1');
-      final claimed = await local.claimDueBatch();
-      await enqueue('b1', type: TripEventType.noShow);
-      await local.settle(claimed, {
-        claimed.single.eventId: const ItemSucceeded(),
-      });
-
-      expect(
-        (await passenger(db, 'b1')).syncStatus,
-        PassengerSyncStatus.pending,
-      );
-    });
-
-    test('rejection keeps the reason and marks the passenger failed',
-        () async {
-      await enqueue('b1');
-      final claimed = await local.claimDueBatch();
-      await local.settle(claimed, {
-        claimed.single.eventId: const ItemRejected('booking_cancelled'),
-      });
+      final events = await pending();
+      await local.saveResults(events, [
+        result(
+          events.single,
+          EventOutcomeDto.rejected,
+          reason: 'booking_cancelled',
+        ),
+      ]);
 
       final row = (await outboxRows(db)).single;
       expect(row.status, OutboxStatus.rejected);
       expect(row.lastError, 'booking_cancelled');
-      final p = await passenger(db, 'b1');
-      expect(p.syncStatus, PassengerSyncStatus.failed);
-      expect(p.rejectionReason, 'booking_cancelled');
     });
 
-    test('rejection of an older event does not hide a newer one', () async {
+    test('missing and unknown results leave events pending', () async {
       await enqueue('b1');
-      final claimed = await local.claimDueBatch();
-      await enqueue('b1', type: TripEventType.noShow);
-      await local.settle(claimed, {
-        claimed.single.eventId: const ItemRejected('wrong_trip'),
-      });
+      await enqueue('b2');
+      final events = await pending();
+      await local.saveResults(events, [
+        result(events.first, EventOutcomeDto.unknown),
+      ]);
 
-      expect(
-        (await passenger(db, 'b1')).syncStatus,
-        PassengerSyncStatus.pending,
-      );
+      final rows = await outboxRows(db);
+      expect(rows, hasLength(2));
+      expect(rows.every((r) => r.status == OutboxStatus.pending), isTrue);
     });
-
-    test('a missing outcome counts as transient with back-off', () async {
-      await enqueue('b1');
-      final claimed = await local.claimDueBatch();
-      final result = await local.settle(claimed, const {});
-
-      expect(result.transient, 1);
-      final row = (await outboxRows(db)).single;
-      expect(row.status, OutboxStatus.pending);
-      expect(row.attempts, 1);
-      expect(row.nextRetryAt, now.add(const Duration(seconds: 2)));
-    });
-
-    test('Retry-After wins over a shorter back-off', () async {
-      await enqueue('b1');
-      final claimed = await local.claimDueBatch();
-      await local.settle(claimed, {
-        claimed.single.eventId: const ItemTransientFailure(
-          'busy',
-          retryAfter: Duration(seconds: 30),
-        ),
-      });
-      expect(
-        (await outboxRows(db)).single.nextRetryAt,
-        now.add(const Duration(seconds: 30)),
-      );
-    });
-
-    test('an event becomes dead after maxAttempts', () async {
-      await enqueue('b1');
-      for (var i = 0; i < 3; i++) {
-        now = now.add(const Duration(minutes: 5));
-        final claimed = await local.claimDueBatch();
-        await local.settle(claimed, const {});
-      }
-      final row = (await outboxRows(db)).single;
-      expect(row.status, OutboxStatus.dead);
-      expect(row.attempts, 3);
-      expect((await passenger(db, 'b1')).syncStatus, PassengerSyncStatus.failed);
-    });
-
-    test('released events go back without counting an attempt', () async {
-      await enqueue('b1');
-      final claimed = await local.claimDueBatch();
-      await local.settle(claimed, {
-        claimed.single.eventId: const ItemReleased(),
-      });
-      final row = (await outboxRows(db)).single;
-      expect(row.status, OutboxStatus.pending);
-      expect(row.attempts, 0);
-    });
-  });
-
-  test('resetStaleInFlight puts claimed events back', () async {
-    await enqueue('b1');
-    await local.claimDueBatch();
-    await local.resetStaleInFlight();
-    expect((await outboxRows(db)).single.status, OutboxStatus.pending);
-  });
-
-  test('earliestRetryAt ignores events blocked behind another', () async {
-    await enqueue('b1');
-    final claimed = await local.claimDueBatch();
-    await local.settle(claimed, const {});
-
-    await enqueue('b1', type: TripEventType.noShow);
-
-    expect(await local.earliestRetryAt(), now.add(const Duration(seconds: 2)));
   });
 
   group('failed events', () {
     Future<int> rejectB1() async {
       await enqueue('b1');
-      final claimed = await local.claimDueBatch();
-      await local.settle(claimed, {
-        claimed.single.eventId: const ItemRejected('wrong_trip'),
-      });
-      return claimed.single.id;
+      final events = await pending();
+      await local.saveResults(events, [
+        result(events.single, EventOutcomeDto.rejected, reason: 'wrong_trip'),
+      ]);
+      return events.single.id;
     }
 
     test('retry sends the event again from scratch', () async {
@@ -264,21 +228,14 @@ void main() {
 
       final row = (await outboxRows(db)).single;
       expect(row.status, OutboxStatus.pending);
-      expect(row.attempts, 0);
-      expect(
-        (await passenger(db, 'b1')).syncStatus,
-        PassengerSyncStatus.pending,
-      );
+      expect(row.lastError, isNull);
     });
 
-    test('discard removes it and clears the passenger', () async {
+    test('discard removes it', () async {
       final id = await rejectB1();
       await local.discardFailed(id);
 
       expect(await outboxRows(db), isEmpty);
-      final p = await passenger(db, 'b1');
-      expect(p.syncStatus, PassengerSyncStatus.synced);
-      expect(p.rejectionReason, isNull);
     });
 
     test('watchSnapshot splits queue and failed', () async {
@@ -289,6 +246,50 @@ void main() {
       expect(snapshot.queue.map((e) => e.bookingId), ['b2']);
       expect(snapshot.failed.map((e) => e.bookingId), ['b1']);
       expect(snapshot.pendingCount, 1);
+    });
+  });
+
+  group('watchSnapshot', () {
+    test('carries the passenger name and seat on each event', () async {
+      await (db.update(db.passengers)..where((p) => p.bookingId.equals('b1')))
+          .write(const PassengersCompanion(seat: Value('4B')));
+      await enqueue('b1');
+
+      final snapshot = await local.watchSnapshot().first;
+
+      expect(snapshot.queue.single.passengerName, 'Passenger b1');
+      expect(snapshot.queue.single.seat, '4B');
+      expect(snapshot.queue.single.who, 'Passenger b1 · 4B');
+    });
+
+    test('counts accepted and duplicate results but not rejected', () async {
+      await enqueue('b1');
+      await enqueue('b2');
+      await enqueue('b3');
+      final events = await pending();
+
+      await local.saveResults(events, [
+        result(events[0], EventOutcomeDto.accepted),
+        result(events[1], EventOutcomeDto.duplicate),
+        result(events[2], EventOutcomeDto.rejected, reason: 'cancelled'),
+      ]);
+
+      final snapshot = await local.watchSnapshot().first;
+      expect(snapshot.acceptedCount, 2);
+      expect(snapshot.rejectedCount, 1);
+      expect(snapshot.pendingCount, 0);
+    });
+
+    test('records when the server last answered', () async {
+      expect((await local.watchSnapshot().first).lastSyncAt, isNull);
+      await enqueue('b1');
+      final events = await pending();
+
+      await local.saveResults(events, [
+        result(events.single, EventOutcomeDto.accepted),
+      ]);
+
+      expect((await local.watchSnapshot().first).lastSyncAt, isNotNull);
     });
   });
 }
