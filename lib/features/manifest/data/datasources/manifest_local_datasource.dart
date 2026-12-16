@@ -9,10 +9,6 @@ abstract interface class ManifestLocalDataSource {
     required List<Passenger> passengers,
   });
 
-  Stream<List<Passenger>> watchPassengers(String tripId);
-  Stream<List<RouteStop>> watchStops(String tripId);
-  Future<int> manifestVersion(String tripId);
-
   Stream<void> watchChanges();
   Future<List<RouteStop>> stops(String tripId);
   Future<List<Passenger>> passengers(String tripId);

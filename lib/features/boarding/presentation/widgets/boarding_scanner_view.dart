@@ -25,42 +25,65 @@ class BoardingScannerView extends StatelessWidget {
       borderRadius: BorderRadius.circular(32),
       child: SizedBox(
         height: 340,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            MobileScanner(
-              controller: controller,
-              onDetect: (capture) {
-                final code = capture.barcodes.firstOrNull?.rawValue;
-                if (code != null) onDetect(code);
-              },
-            ),
-            _CrosshairOverlay(),
-            Positioned(
-              top: 14,
-              left: 14,
-              child: _StopChip(
-                stopName: stopName,
-                boardedCount: boardedCount,
-                totalCount: totalCount,
-              ),
-            ),
-            Positioned(
-              bottom: 16,
-              left: 0,
-              right: 0,
-              child: Text(
-                'Hold the rider\'s QR inside the frame',
-                textAlign: TextAlign.center,
-                style: DesignFonts.displayStyle(
-                  fontSize: 15,
-                  color: const Color(0xFFD9DEDE),
-                ),
-              ),
-            ),
-          ],
+        child: MobileScanner(
+          controller: controller,
+          onDetect: (capture) {
+            final code = capture.barcodes.firstOrNull?.rawValue;
+            if (code != null) onDetect(code);
+          },
+          overlayBuilder: (context, constraints) {
+            return _ScannerOverlay(
+              stopName: stopName,
+              boardedCount: boardedCount,
+              totalCount: totalCount,
+            );
+          },
         ),
       ),
+    );
+  }
+}
+
+class _ScannerOverlay extends StatelessWidget {
+  const _ScannerOverlay({
+    required this.stopName,
+    required this.boardedCount,
+    required this.totalCount,
+  });
+
+  final String stopName;
+  final int boardedCount;
+  final int totalCount;
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        _CrosshairOverlay(),
+        Positioned(
+          top: 14,
+          left: 14,
+          child: _StopChip(
+            stopName: stopName,
+            boardedCount: boardedCount,
+            totalCount: totalCount,
+          ),
+        ),
+        Positioned(
+          bottom: 16,
+          left: 0,
+          right: 0,
+          child: Text(
+            'Hold the rider\'s QR inside the frame',
+            textAlign: TextAlign.center,
+            style: DesignFonts.displayStyle(
+              fontSize: 15,
+              color: const Color(0xFFD9DEDE),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -104,9 +127,7 @@ class _CrosshairOverlay extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return CustomPaint(
-      painter: _CrosshairPainter(),
-    );
+    return CustomPaint(painter: _CrosshairPainter());
   }
 }
 
@@ -140,7 +161,14 @@ class _CrosshairPainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = 3;
 
-    _drawDashedRRect(canvas, outerRect, 40, dashedPaint, dashLength: 10, gap: 8);
+    _drawDashedRRect(
+      canvas,
+      outerRect,
+      40,
+      dashedPaint,
+      dashLength: 10,
+      gap: 8,
+    );
     canvas.drawRRect(
       RRect.fromRectAndRadius(innerRect, const Radius.circular(28)),
       solidPaint,

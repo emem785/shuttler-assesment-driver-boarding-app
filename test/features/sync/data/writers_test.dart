@@ -135,7 +135,7 @@ void main() {
     expect(b1.status, PassengerStatus.boarded, reason: 'offline change kept');
     expect((await passenger(db, 'b2')).fullName, 'Server b2');
     expect((await passenger(db, 'b5')).fullName, 'Server b5');
-    expect(await manifest.manifestVersion('trip_1'), 9);
+    expect(await db.manifestVersion('trip_1'), 9);
   });
 
   test('replaceManifest keeps an unsent passenger the server dropped', () async {

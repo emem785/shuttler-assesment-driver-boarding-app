@@ -13,7 +13,6 @@ abstract interface class SyncLocalDataSource {
     int? manifestVersion,
   });
 
-  Future<String> deviceId();
 
   Stream<SyncSnapshot> watchSnapshot();
 

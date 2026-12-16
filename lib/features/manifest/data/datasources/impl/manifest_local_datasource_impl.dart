@@ -1,8 +1,8 @@
 import 'package:drift/drift.dart';
 
 import '../../../../../core/database/app_database.dart';
-import '../../../../../core/database/current_stop_key.dart';
 import '../../../../../core/database/server_version_key.dart';
+import '../../../../../core/database/trip_stops.dart';
 import '../manifest_local_datasource.dart';
 
 class ManifestLocalDataSourceImpl implements ManifestLocalDataSource {
@@ -52,28 +52,6 @@ class ManifestLocalDataSourceImpl implements ManifestLocalDataSource {
     });
   }
 
-
-  @override
-  Stream<List<Passenger>> watchPassengers(String tripId) {
-    return (_db.select(_db.passengers)
-          ..where((p) => p.tripId.equals(tripId))
-          ..orderBy([(p) => OrderingTerm.asc(p.fullName)]))
-        .watch();
-  }
-
-  @override
-  Stream<List<RouteStop>> watchStops(String tripId) {
-    return (_db.select(_db.routeStops)
-          ..where((s) => s.tripId.equals(tripId))
-          ..orderBy([(s) => OrderingTerm.asc(s.sequenceOrder)]))
-        .watch();
-  }
-
-  @override
-  Future<int> manifestVersion(String tripId) {
-    return _db.manifestVersion(tripId);
-  }
-
   @override
   Stream<void> watchChanges() async* {
     yield null;
@@ -90,10 +68,7 @@ class ManifestLocalDataSourceImpl implements ManifestLocalDataSource {
 
   @override
   Future<List<RouteStop>> stops(String tripId) {
-    return (_db.select(_db.routeStops)
-            ..where((s) => s.tripId.equals(tripId))
-            ..orderBy([(s) => OrderingTerm.asc(s.sequenceOrder)]))
-            .get();
+    return _db.stopsInOrder(tripId).get();
   }
 
   @override
@@ -110,12 +85,8 @@ class ManifestLocalDataSourceImpl implements ManifestLocalDataSource {
   }
 
   @override
-  Future<String?> currentStopId(String tripId) async {
-    final row = await (_db.select(_db.keyValues)
-                      ..where((k) => k.key.equals(currentStopKey(tripId))))
-                      .getSingleOrNull();
-
-    return row?.value;
+  Future<String?> currentStopId(String tripId) {
+    return _db.currentStopId(tripId);
   }
 
   @override

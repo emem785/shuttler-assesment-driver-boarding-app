@@ -33,9 +33,7 @@ dart run build_runner build
 
 ### The server is mocked
 
-There is no real backend. When the app makes a request, a sheet opens and asks which response to return. On first launch, choose **Manifest v7**. The floating button turns mocking on or off. Leave it on: with mocking off, or if you dismiss the sheet or choose **Pass Through**, the request goes to a real API that doesn't exist and fails.
-
-The responses are in [`mock_response/`](mock_response/) and are listed in [`mock_registry.json`](mock_response/mock_registry.json).
+There is no real backend. When the app makes a request, a sheet opens and asks which response to return. On first launch, keep **Manifest v7** selected and tap **Send Mock Response**. [Choosing the server's reply](#choosing-the-servers-reply) explains the sheet.
 
 ### Codes to try
 
@@ -47,6 +45,13 @@ An emulator can type codes. To scan, turn the QR text into a QR code with any ge
 | Bisi | `W8Q4LF` | `SHTL:trp_8F2K:W8Q4LF` | Booking cancelled |
 | Another trip | – | `SHTL:trp_OTHER:K7M2QP` | Wrong trip |
 | Unknown | `AAAAAA` | `SHTL:trp_8F2K:AAAAAA` | Code not found |
+
+Or scan one of these straight from the screen:
+
+| Tunde (boards) | Ifeoma (boards) | Musa (boards) | Bisi (cancelled) |
+|---|---|---|---|
+| <img src="qr_samples/tunde.png" width="180" alt="QR code for Tunde"> | <img src="qr_samples/ifeoma.png" width="180" alt="QR code for Ifeoma"> | <img src="qr_samples/musa.png" width="180" alt="QR code for Musa"> | <img src="qr_samples/bisi_cancelled.png" width="180" alt="QR code for Bisi"> |
+| `SHTL:trp_8F2K:R4N8WD` | `SHTL:trp_8F2K:H2V6TY` | `SHTL:trp_8F2K:B9X3KE` | `SHTL:trp_8F2K:W8Q4LF` |
 
 ## Running the tests
 
@@ -70,12 +75,55 @@ flutter test integration_test
 
 ## Debug panel
 
-**Long-press the bus icon** at the top left of the manifest screen to open it. It has one switch, **Connection**:
+There are two sets of debug controls. The **mock API panel** decides what the server replies, and the **debug panel** takes the app offline. Both start from the manifest screen:
 
-- **Off:** every API call fails as a network error, and sync waits. Boarding and leaving a stop still work, and their events queue.
-- **On:** queued events are sent and the manifest refreshes. The phone's real connection applies again.
+![Manifest screen with four numbered controls: the bus icon, the sync status, the mock API button and the Saved on phone count](docs/images/controls.png)
 
-The switch is kept in memory, so restarting the app turns the connection back on. A request already in progress when you switch off still finishes.
+### Choosing the server's reply
+
+The mock API panel comes from the [`mock_api_interceptor`](https://pub.dev/packages/mock_api_interceptor) package. It opens by itself whenever the app makes a request, so to open it, do something that needs the server:
+
+| To get this request | Do this |
+|---|---|
+| `GET …/manifest` | Open the app, or send it to the background and come back |
+| `POST …/events` | Board a rider, or leave a stop with no-shows |
+
+Then tap a reply and tap **Send Mock Response**.
+
+![Mock API panel for a manifest request, with its eight parts numbered and described](docs/images/mock-manifest.png)
+
+The current list also has **Manifest v9**, which is not in this screenshot.
+
+For an events request, the replies cover each outcome the server can return:
+
+![Mock API panel for an events request, describing the accepted, duplicate and rejected replies](docs/images/mock-events.png)
+
+Scroll down for the failures and the preview:
+
+![Lower half of the events panel, describing the 401 and 500 replies and the response preview](docs/images/mock-events-errors.png)
+
+Good to know:
+
+- **A second sheet can follow.** If a reply reports a newer manifest than the phone has, the app asks for the manifest straight away. On v7, both **Accepted** replies do this.
+- **Requests can share a sheet.** Use the arrows at the top to pick a reply for each one. The button becomes **Send All**.
+- **Answer events within 30 seconds.** After that the app treats the request as timed out and sends it again, so a late reply is ignored.
+- **Keep mocking on.** The round button is green when it is on. To change it, tap the button, then tap **ON** or **OFF**. With mocking off, or if you dismiss the sheet, the request goes to a real API that doesn't exist and fails.
+
+The replies are in [`mock_response/`](mock_response/) and are listed in [`mock_registry.json`](mock_response/mock_registry.json).
+
+### Going offline
+
+1. Open the app and load a manifest. The bus icon only appears once there is one.
+2. **Long-press the bus icon** at the top left to open the debug panel.
+3. Tap the **Connection** switch. The label changes from **Online** to **Offline**.
+4. Go back and carry on. Boarding and leaving a stop still work, and **Saved on phone** counts the events waiting.
+5. To reconnect, open the panel again and tap the switch. The app sends the waiting events and refreshes the manifest, so the mock API panel opens.
+
+![Debug panel with the back button and the Connection switch numbered and described](docs/images/debug-panel.png)
+
+While the app is offline every request fails as a network error, and the mock API panel doesn't open. The switch is kept in memory, so restarting the app turns the connection back on. A request already in progress when you switch off still finishes.
+
+Use this switch instead of airplane mode. Airplane mode pauses sending events, but manifest requests would still open the mock API panel and get a reply.
 
 ### Scenarios to try
 
@@ -85,7 +133,7 @@ Each one assumes a fresh start. Boardings and the cached manifest survive a rest
 
 1. Switch the connection off and board Amaka with `K7M2QP`.
 2. Tap the pill at the top right of the manifest. The event is waiting in the sync queue.
-3. Switch the connection on. Choose **Accepted** for the events request and the queue empties.
+3. Switch the connection on. The app asks for the manifest and sends the event, so two requests may share the sheet. Choose **Manifest v7** and **Accepted**, and the queue empties. **Accepted** reports version 8, so a second manifest request can follow.
 
 **A booking is cancelled after the phone cached the manifest**
 
@@ -96,7 +144,7 @@ Each one assumes a fresh start. Boardings and the cached manifest survive a rest
 **A new booking arrives mid-trip**
 
 1. Load **Manifest v7** and board any rider.
-2. Choose **Accepted: new manifest (v9)** for the events request. The reply advertises a newer version, so the app fetches the manifest. Choose **Manifest v8**.
+2. Choose **Accepted: new manifest (v9)** for the events request. The reply advertises a newer version, so the app fetches the manifest. Choose **Manifest v9**.
 3. Obinna (`J4N7PX`) appears at the first stop, and the boarding you made is kept.
 
 ## Architecture

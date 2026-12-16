@@ -1,0 +1,159 @@
+{
+  "trip_id": "trp_8F2K",
+  "manifest_version": 9,
+  "route_name": "Ikeja to Victoria Island",
+  "stops": [
+    {
+      "stop_id": "stp_01",
+      "name": "Allen Avenue Bus Stop",
+      "order": 1
+    },
+    {
+      "stop_id": "stp_02",
+      "name": "Maryland Mall",
+      "order": 2
+    },
+    {
+      "stop_id": "stp_03",
+      "name": "Anthony Bus Stop",
+      "order": 3
+    },
+    {
+      "stop_id": "stp_04",
+      "name": "Third Mainland Bridge",
+      "order": 4
+    },
+    {
+      "stop_id": "stp_05",
+      "name": "Falomo Bridge",
+      "order": 5
+    },
+    {
+      "stop_id": "stp_06",
+      "name": "Victoria Island Terminal",
+      "order": 6
+    }
+  ],
+  "bookings": [
+    {
+      "booking_id": "bkg_51QX",
+      "rider_first_name": "Amaka",
+      "seat": "3B",
+      "pickup_stop_id": "stp_01",
+      "boarding_code": "K7M2QP",
+      "status": "confirmed"
+    },
+    {
+      "booking_id": "bkg_52RT",
+      "rider_first_name": "Tunde",
+      "seat": "3C",
+      "pickup_stop_id": "stp_01",
+      "boarding_code": "R4N8WD",
+      "status": "cancelled"
+    },
+    {
+      "booking_id": "bkg_53LA",
+      "rider_first_name": "Ifeoma",
+      "seat": "4A",
+      "pickup_stop_id": "stp_01",
+      "boarding_code": "H2V6TY",
+      "status": "cancelled"
+    },
+    {
+      "booking_id": "bkg_54MS",
+      "rider_first_name": "Musa",
+      "seat": "4B",
+      "pickup_stop_id": "stp_01",
+      "boarding_code": "B9X3KE",
+      "status": "confirmed"
+    },
+    {
+      "booking_id": "bkg_55AD",
+      "rider_first_name": "Adaeze",
+      "seat": "5A",
+      "pickup_stop_id": "stp_01",
+      "boarding_code": "P5J1ZC",
+      "status": "confirmed"
+    },
+    {
+      "booking_id": "bkg_56BS",
+      "rider_first_name": "Bisi",
+      "seat": "5B",
+      "pickup_stop_id": "stp_01",
+      "boarding_code": "W8Q4LF",
+      "status": "cancelled"
+    },
+    {
+      "booking_id": "bkg_57KO",
+      "rider_first_name": "Kola",
+      "seat": "6A",
+      "pickup_stop_id": "stp_02",
+      "boarding_code": "M3D7GR",
+      "status": "confirmed"
+    },
+    {
+      "booking_id": "bkg_58CH",
+      "rider_first_name": "Chiamaka",
+      "seat": "6B",
+      "pickup_stop_id": "stp_02",
+      "boarding_code": "T6Y2HN",
+      "status": "confirmed"
+    },
+    {
+      "booking_id": "bkg_59EM",
+      "rider_first_name": "Emeka",
+      "seat": "6C",
+      "pickup_stop_id": "stp_02",
+      "boarding_code": "F1S9VB",
+      "status": "cancelled"
+    },
+    {
+      "booking_id": "bkg_60SA",
+      "rider_first_name": "Sade",
+      "seat": "7A",
+      "pickup_stop_id": "stp_03",
+      "boarding_code": "Z4C8MJ",
+      "status": "confirmed"
+    },
+    {
+      "booking_id": "bkg_61YU",
+      "rider_first_name": "Yusuf",
+      "seat": "7B",
+      "pickup_stop_id": "stp_03",
+      "boarding_code": "D7K5RA",
+      "status": "cancelled"
+    },
+    {
+      "booking_id": "bkg_62NG",
+      "rider_first_name": "Ngozi",
+      "seat": "8A",
+      "pickup_stop_id": "stp_04",
+      "boarding_code": "Q2L6XP",
+      "status": "confirmed"
+    },
+    {
+      "booking_id": "bkg_63DA",
+      "rider_first_name": "Dayo",
+      "seat": "8B",
+      "pickup_stop_id": "stp_04",
+      "boarding_code": "G8E3UN",
+      "status": "confirmed"
+    },
+    {
+      "booking_id": "bkg_64HA",
+      "rider_first_name": "Halima",
+      "seat": "9A",
+      "pickup_stop_id": "stp_05",
+      "boarding_code": "V5T1CK",
+      "status": "confirmed"
+    },
+    {
+      "booking_id": "bkg_65OB",
+      "rider_first_name": "Obinna",
+      "seat": "9B",
+      "pickup_stop_id": "stp_01",
+      "boarding_code": "J4N7PX",
+      "status": "confirmed"
+    }
+  ]
+}

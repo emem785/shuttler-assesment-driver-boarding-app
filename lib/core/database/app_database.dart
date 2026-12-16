@@ -1,6 +1,5 @@
 import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
-import 'package:uuid/uuid.dart';
 
 import 'enums.dart';
 import 'tables.dart';
@@ -19,63 +18,13 @@ class AppDatabase extends _$AppDatabase {
 
   @override
   int get schemaVersion {
-    return 4;
-  }
-
-  @override
-  MigrationStrategy get migration {
-    return MigrationStrategy(
-      onCreate: (m) {
-        return m.createAll();
-      },
-      onUpgrade: (m, from, to) async {
-        if (from < 2) {
-          await m.addColumn(passengers, passengers.seat as GeneratedColumn);
-          await m.addColumn(passengers, passengers.boardingCode as GeneratedColumn);
-          await m.addColumn(tripMeta, tripMeta.routeName as GeneratedColumn);
-        }
-        if (from < 3) {
-          await _simplifyOutbox(m);
-        }
-        if (from < 4) {
-          await m.alterTable(TableMigration(passengers));
-        }
-      },
-    );
-  }
-
-  Future<void> _simplifyOutbox(Migrator m) async {
-    await customStatement(
-      "UPDATE sync_outbox SET status = 'pending' WHERE status = 'inFlight'",
-    );
-    await customStatement(
-      "UPDATE sync_outbox SET status = 'rejected' WHERE status = 'dead'",
-    );
-    await customStatement('DROP INDEX IF EXISTS idx_outbox_status_retry');
-    await m.alterTable(TableMigration(syncOutbox));
-  }
-
-  static const _deviceIdKey = 'device_id';
-
-  Future<String> deviceId() {
-    return transaction(() async {
-      final existing = await (select(
-        keyValues,
-      )..where((t) => t.key.equals(_deviceIdKey))).getSingleOrNull();
-      if (existing != null) return existing.value;
-
-      final id = 'dev_${const Uuid().v4()}';
-      await into(
-        keyValues,
-      ).insert(KeyValuesCompanion.insert(key: _deviceIdKey, value: id));
-      return id;
-    });
+    return 1;
   }
 
   Future<int> manifestVersion(String tripId) async {
-    final row = await (select(
-      tripMeta,
-    )..where((t) => t.tripId.equals(tripId))).getSingleOrNull();
+    final row = await (select(tripMeta)
+      ..where((t) => t.tripId.equals(tripId))).getSingleOrNull();
+
     return row?.manifestVersion ?? 0;
   }
 

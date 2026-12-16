@@ -1,55 +1,44 @@
 import 'package:drift/drift.dart';
 
 import '../../../../../core/database/app_database.dart';
-import '../../../../../core/database/current_stop_key.dart';
 import '../../../../../core/database/outbox_writer.dart';
+import '../../../../../core/database/trip_stops.dart';
 import '../../../domain/entities/stop_departure_entity.dart';
 import '../stop_departure_local_datasource.dart';
 
 class StopDepartureLocalDataSourceImpl implements StopDepartureLocalDataSource {
-  StopDepartureLocalDataSourceImpl(
-    this._db, {
-    DateTime Function()? clock,
-  }) : _clock = clock ?? DateTime.now;
+  StopDepartureLocalDataSourceImpl(this._db);
 
   final AppDatabase _db;
-  final DateTime Function() _clock;
 
   @override
   Future<StopDepartureEntity?> currentDeparture(String tripId) async {
-    final stops = await _orderedStops(tripId);
-    if (stops.isEmpty) {
-      return null;
-    }
-    final current = stops[await _currentIndex(tripId, stops)];
+    final stop = await _currentStop(tripId);
 
-    final passengers = await (_db.select(_db.passengers)
-          ..where(
-            (p) =>
-                p.tripId.equals(tripId) & p.pickupStopId.equals(current.id),
-          )
-          ..orderBy([(p) => OrderingTerm.asc(p.fullName)]))
-        .get();
-    final active = passengers
-        .where((p) => p.status != PassengerStatus.cancelled)
-        .toList();
+    if (stop == null) return null;
+
+    final passengers = await _activePassengers(tripId, stop.id);
+
+    final boardedCount = passengers
+        .where((p) => p.status == PassengerStatus.boarded)
+        .length;
+    
+    final unboardedPassengers = passengers
+        .where((p) => p.status == PassengerStatus.booked)
+        .map((p) {
+          return DepartureRiderEntity(
+            bookingId: p.bookingId,
+            firstName: p.fullName,
+            seat: p.seat,
+          );
+        }).toList();
 
     return StopDepartureEntity(
-      stopId: current.id,
-      stopName: current.name,
-      boardedCount: active
-          .where((p) => p.status == PassengerStatus.boarded)
-          .length,
-      totalCount: active.length,
-      unboarded: [
-        for (final p in active)
-          if (p.status == PassengerStatus.booked)
-            DepartureRiderEntity(
-              bookingId: p.bookingId,
-              firstName: p.fullName,
-              seat: p.seat,
-            ),
-      ],
+      stopId: stop.id,
+      stopName: stop.name,
+      boardedCount: boardedCount ,
+      totalCount: passengers.length,
+      unboarded: unboardedPassengers,
     );
   }
 
@@ -58,72 +47,69 @@ class StopDepartureLocalDataSourceImpl implements StopDepartureLocalDataSource {
     required String tripId,
     required String stopId,
     required Set<String> noShowBookingIds,
-  }) async {
-    final now = _clock();
+  }) {
+    final now = DateTime.now();
     return _db.transaction(() async {
-      Expression<bool> selected($PassengersTable p) {
-        return p.tripId.equals(tripId) &
-            p.pickupStopId.equals(stopId) &
-            p.bookingId.isIn(noShowBookingIds) &
-            p.status.equalsValue(PassengerStatus.booked);
-      }
-
-      final noShows = await (_db.select(_db.passengers)..where(selected)).get();
-
-      if (noShows.isNotEmpty) {
-        await (_db.update(_db.passengers)..where(selected)).write(
-          PassengersCompanion(
-            status: const Value(PassengerStatus.noShow),
-            updatedAt: Value(now.toUtc()),
-          ),
+      final noShows = await _markNoShows(tripId, stopId, noShowBookingIds, now);
+      final outboxNoShowDrafts = noShows.map((p) {
+        return OutboxDraft(
+          tripId: tripId,
+          bookingId: p.bookingId,
+          type: TripEventType.noShow,
+          occurredAt: now,
         );
-        await _db.enqueueEvents([
-          for (final p in noShows)
-            OutboxDraft(
-              tripId: tripId,
-              bookingId: p.bookingId,
-              type: TripEventType.noShow,
-              occurredAt: now,
-            ),
-        ], now: now);
-      }
+      }).toList();
 
+      await _db.enqueueEvents([...outboxNoShowDrafts], now: now);
       await _advanceFrom(tripId, stopId);
       return noShows.length;
     });
   }
 
-  Future<void> _advanceFrom(String tripId, String stopId) async {
-    final stops = await _orderedStops(tripId);
-    final index = stops.indexWhere((s) => s.id == stopId);
-    if (index < 0 || index == stops.length - 1) {
-      return;
-    }
-    await _db
-        .into(_db.keyValues)
-        .insertOnConflictUpdate(
-          KeyValuesCompanion.insert(
-            key: currentStopKey(tripId),
-            value: stops[index + 1].id,
+  Future<RouteStop?> _currentStop(String tripId) async {
+    final stops = await _db.stopsInOrder(tripId).get();
+    final storedId = await _db.currentStopId(tripId);
+    return stops.where((s) => s.id == storedId).firstOrNull ?? stops.firstOrNull;
+  }
+
+  Future<List<Passenger>> _activePassengers(String tripId, String stopId) {
+    return (_db.select(_db.passengers)
+          ..where(
+            (p) =>
+                p.tripId.equals(tripId) &
+                p.pickupStopId.equals(stopId) &
+                p.status.equalsValue(PassengerStatus.cancelled).not(),
+          )
+          ..orderBy([(p) => OrderingTerm.asc(p.fullName)]))
+          .get();
+  }
+
+  Future<List<Passenger>> _markNoShows(
+    String tripId,
+    String stopId,
+    Set<String> bookingIds,
+    DateTime now,
+  ) {
+    return (_db.update(_db.passengers)..where(
+          (p) =>
+              p.tripId.equals(tripId) &
+              p.pickupStopId.equals(stopId) &
+              p.bookingId.isIn(bookingIds) &
+              p.status.equalsValue(PassengerStatus.booked),
+        ))
+        .writeReturning(
+          PassengersCompanion(
+            status: const Value(PassengerStatus.noShow),
+            updatedAt: Value(now.toUtc()),
           ),
         );
   }
 
-  Future<List<RouteStop>> _orderedStops(String tripId) {
-    return (_db.select(_db.routeStops)
-          ..where((s) => s.tripId.equals(tripId))
-          ..orderBy([(s) => OrderingTerm.asc(s.sequenceOrder)]))
-        .get();
-  }
-
-  Future<int> _currentIndex(String tripId, List<RouteStop> stops) async {
-    final row = await (_db.select(_db.keyValues)
-          ..where((k) => k.key.equals(currentStopKey(tripId))))
-        .getSingleOrNull();
-    final index = stops.indexWhere((s) => s.id == row?.value);
-    if (index < 0) {
-      return 0;
+  Future<void> _advanceFrom(String tripId, String stopId) async {
+    final stops = await _db.stopsInOrder(tripId).get();
+    final next = stops.skipWhile((s) => s.id != stopId).elementAtOrNull(1);
+    if (next != null) {
+      await _db.saveCurrentStop(tripId, next.id);
     }
-    return index;
   }
 }

@@ -10,12 +10,10 @@ class ManifestRepositoryImpl implements ManifestRepository {
   const ManifestRepositoryImpl({
     required this.remoteDataSource,
     required this.localDataSource,
-    DateTime Function()? clock,
-  }) : _clock = clock ?? DateTime.now;
+  });
 
   final ManifestRemoteDataSource remoteDataSource;
   final ManifestLocalDataSource localDataSource;
-  final DateTime Function() _clock;
 
   @override
   Stream<ManifestEntity> watchManifest(String tripId) {
@@ -38,7 +36,7 @@ class ManifestRepositoryImpl implements ManifestRepository {
               p.status != PassengerStatus.cancelled)
             p.bookingId: p.status,
       };
-      final now = _clock().toUtc();
+      final now = DateTime.now().toUtc();
 
       await localDataSource.replaceManifest(
         tripId: tripId,

@@ -86,9 +86,10 @@ class SyncLocalDataSourceImpl implements SyncLocalDataSource {
   static const _lastSyncAtKey = 'sync_last_sync_at';
 
   Future<String?> _readValue(String key) async {
-    final row = await (_db.select(
-      _db.keyValues,
-    )..where((t) => t.key.equals(key))).getSingleOrNull();
+    final row = await (_db.select(_db.keyValues)
+        ..where((t) => t.key.equals(key)))
+        .getSingleOrNull();
+
     return row?.value;
   }
 
@@ -123,21 +124,10 @@ class SyncLocalDataSourceImpl implements SyncLocalDataSource {
   }
 
   @override
-  Future<String> deviceId() {
-    return _db.deviceId();
-  }
-
-  @override
   Stream<SyncSnapshot> watchSnapshot() {
-    return _db
-        .customSelect(
-          'SELECT 1',
-          readsFrom: {_outbox, _db.passengers, _db.keyValues},
-        )
+    return _db.customSelect('SELECT 1', readsFrom: {_outbox, _db.passengers, _db.keyValues})
         .watch()
-        .asyncMap((_) {
-          return _readSnapshot();
-        });
+        .asyncMap((_) => _readSnapshot());
   }
 
   Future<SyncSnapshot> _readSnapshot() async {
@@ -149,20 +139,17 @@ class SyncLocalDataSourceImpl implements SyncLocalDataSource {
     ])..orderBy([OrderingTerm.asc(_outbox.id)]);
 
     final events = (await query.get()).map((row) {
-      return _toEntity(row.readTable(_outbox), row.readTableOrNull(_db.passengers));
+      return _toEntity(
+        row.readTable(_outbox),
+        row.readTableOrNull(_db.passengers),
+      );
     }).toList();
 
     final lastSync = await _readValue(_lastSyncAtKey);
 
     return SyncSnapshot(
-      queue: [
-        for (final event in events)
-          if (event.status == OutboxStatus.pending) event,
-      ],
-      failed: [
-        for (final event in events.reversed)
-          if (event.status == OutboxStatus.rejected) event,
-      ],
+      queue: events.where((e) => e.status == OutboxStatus.pending).toList(),
+      failed: events.where((e) => e.status == OutboxStatus.rejected).toList(),
       acceptedCount: int.tryParse(await _readValue(_acceptedCountKey) ?? '') ?? 0,
       lastSyncAt: lastSync == null ? null : DateTime.tryParse(lastSync),
     );
